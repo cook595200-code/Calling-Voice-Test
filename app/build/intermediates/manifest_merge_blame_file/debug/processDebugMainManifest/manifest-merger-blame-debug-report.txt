@@ -1,0 +1,155 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    xmlns:tools="http://schemas.tools.com/apk/res"
+4    package="com.experiment.callingvoicetest"
+5    android:versionCode="1"
+6    android:versionName="1.0" >
+7
+8    <uses-sdk
+9        android:minSdkVersion="26"
+10        android:targetSdkVersion="34" />
+11
+12    <!-- 마이크 음성 녹음 권한 (STT 필수) -->
+13    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+13-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:6:5-71
+13-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:6:22-68
+14
+15    <!-- Android 11(API 30) 이상에서 SpeechRecognizer를 사용하기 위해 선언 필요 -->
+16    <queries>
+16-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:9:5-13:15
+17        <intent>
+17-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:10:9-12:18
+18            <action android:name="android.speech.RecognitionService" />
+18-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:11:13-72
+18-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:11:21-69
+19        </intent>
+20    </queries>
+21
+22    <permission
+22-->[androidx.core:core:1.12.0] C:\Users\USER\.gradle\caches\8.13\transforms\d9feebde8810c7fe4b995f32bac608a3\transformed\core-1.12.0\AndroidManifest.xml:22:5-24:47
+23        android:name="com.experiment.callingvoicetest.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+23-->[androidx.core:core:1.12.0] C:\Users\USER\.gradle\caches\8.13\transforms\d9feebde8810c7fe4b995f32bac608a3\transformed\core-1.12.0\AndroidManifest.xml:23:9-81
+24        android:protectionLevel="signature" />
+24-->[androidx.core:core:1.12.0] C:\Users\USER\.gradle\caches\8.13\transforms\d9feebde8810c7fe4b995f32bac608a3\transformed\core-1.12.0\AndroidManifest.xml:24:9-44
+25
+26    <uses-permission android:name="com.experiment.callingvoicetest.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+26-->[androidx.core:core:1.12.0] C:\Users\USER\.gradle\caches\8.13\transforms\d9feebde8810c7fe4b995f32bac608a3\transformed\core-1.12.0\AndroidManifest.xml:26:5-97
+26-->[androidx.core:core:1.12.0] C:\Users\USER\.gradle\caches\8.13\transforms\d9feebde8810c7fe4b995f32bac608a3\transformed\core-1.12.0\AndroidManifest.xml:26:22-94
+27
+28    <application
+28-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:15:5-38:19
+29        android:allowBackup="true"
+29-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:16:9-35
+30        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+30-->[androidx.core:core:1.12.0] C:\Users\USER\.gradle\caches\8.13\transforms\d9feebde8810c7fe4b995f32bac608a3\transformed\core-1.12.0\AndroidManifest.xml:28:18-86
+31        android:debuggable="true"
+32        android:extractNativeLibs="false"
+33        android:icon="@android:drawable/sym_def_app_icon"
+33-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:17:9-58
+34        android:label="@string/app_name"
+34-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:18:9-41
+35        android:supportsRtl="true"
+35-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:19:9-35
+36        android:testOnly="true"
+37        android:theme="@style/Theme.CallingVoiceTest"
+37-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:20:9-54
+38        tools:targetApi="31" >
+38-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:21:9-29
+39        <activity
+39-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:23:9-31:20
+40            android:name="com.experiment.callingvoicetest.MainActivity"
+40-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:24:13-41
+41            android:exported="true"
+41-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:25:13-36
+42            android:screenOrientation="landscape" > <!-- 태블릿 가로 고정 (어르신용 거치 사용 등 고려) -->
+42-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:26:13-50
+43            <intent-filter>
+43-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:27:13-30:29
+44                <action android:name="android.intent.action.MAIN" />
+44-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:28:17-69
+44-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:28:25-66
+45
+46                <category android:name="android.intent.category.LAUNCHER" />
+46-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:29:17-77
+46-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:29:27-74
+47            </intent-filter>
+48        </activity>
+49        <activity
+49-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:33:9-37:40
+50            android:name="com.experiment.callingvoicetest.HistoryActivity"
+50-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:34:13-44
+51            android:exported="false"
+51-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:35:13-37
+52            android:label="실험 기록 내역"
+52-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:37:13-37
+53            android:screenOrientation="landscape" />
+53-->D:\Calling Voice Button\app\src\main\AndroidManifest.xml:36:13-50
+54
+55        <provider
+55-->[androidx.emoji2:emoji2:1.2.0] C:\Users\USER\.gradle\caches\8.13\transforms\207604a08049a111cf7ff17619f3189f\transformed\jetified-emoji2-1.2.0\AndroidManifest.xml:24:9-32:20
+56            android:name="androidx.startup.InitializationProvider"
+56-->[androidx.emoji2:emoji2:1.2.0] C:\Users\USER\.gradle\caches\8.13\transforms\207604a08049a111cf7ff17619f3189f\transformed\jetified-emoji2-1.2.0\AndroidManifest.xml:25:13-67
+57            android:authorities="com.experiment.callingvoicetest.androidx-startup"
+57-->[androidx.emoji2:emoji2:1.2.0] C:\Users\USER\.gradle\caches\8.13\transforms\207604a08049a111cf7ff17619f3189f\transformed\jetified-emoji2-1.2.0\AndroidManifest.xml:26:13-68
+58            android:exported="false" >
+58-->[androidx.emoji2:emoji2:1.2.0] C:\Users\USER\.gradle\caches\8.13\transforms\207604a08049a111cf7ff17619f3189f\transformed\jetified-emoji2-1.2.0\AndroidManifest.xml:27:13-37
+59            <meta-data
+59-->[androidx.emoji2:emoji2:1.2.0] C:\Users\USER\.gradle\caches\8.13\transforms\207604a08049a111cf7ff17619f3189f\transformed\jetified-emoji2-1.2.0\AndroidManifest.xml:29:13-31:52
+60                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+60-->[androidx.emoji2:emoji2:1.2.0] C:\Users\USER\.gradle\caches\8.13\transforms\207604a08049a111cf7ff17619f3189f\transformed\jetified-emoji2-1.2.0\AndroidManifest.xml:30:17-75
+61                android:value="androidx.startup" />
+61-->[androidx.emoji2:emoji2:1.2.0] C:\Users\USER\.gradle\caches\8.13\transforms\207604a08049a111cf7ff17619f3189f\transformed\jetified-emoji2-1.2.0\AndroidManifest.xml:31:17-49
+62            <meta-data
+62-->[androidx.lifecycle:lifecycle-process:2.6.1] C:\Users\USER\.gradle\caches\8.13\transforms\ed650ad8f4e73ac049899d913f86f353\transformed\jetified-lifecycle-process-2.6.1\AndroidManifest.xml:29:13-31:52
+63                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+63-->[androidx.lifecycle:lifecycle-process:2.6.1] C:\Users\USER\.gradle\caches\8.13\transforms\ed650ad8f4e73ac049899d913f86f353\transformed\jetified-lifecycle-process-2.6.1\AndroidManifest.xml:30:17-78
+64                android:value="androidx.startup" />
+64-->[androidx.lifecycle:lifecycle-process:2.6.1] C:\Users\USER\.gradle\caches\8.13\transforms\ed650ad8f4e73ac049899d913f86f353\transformed\jetified-lifecycle-process-2.6.1\AndroidManifest.xml:31:17-49
+65            <meta-data
+65-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:29:13-31:52
+66                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+66-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:30:17-85
+67                android:value="androidx.startup" />
+67-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:31:17-49
+68        </provider>
+69
+70        <receiver
+70-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:34:9-52:20
+71            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+71-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:35:13-76
+72            android:directBootAware="false"
+72-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:36:13-44
+73            android:enabled="true"
+73-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:37:13-35
+74            android:exported="true"
+74-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:38:13-36
+75            android:permission="android.permission.DUMP" >
+75-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:39:13-57
+76            <intent-filter>
+76-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:40:13-42:29
+77                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+77-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:41:17-91
+77-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:41:25-88
+78            </intent-filter>
+79            <intent-filter>
+79-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:43:13-45:29
+80                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+80-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:44:17-85
+80-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:44:25-82
+81            </intent-filter>
+82            <intent-filter>
+82-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:46:13-48:29
+83                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+83-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:47:17-88
+83-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:47:25-85
+84            </intent-filter>
+85            <intent-filter>
+85-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:49:13-51:29
+86                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+86-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:50:17-95
+86-->[androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gradle\caches\8.13\transforms\0de9297f637496b7cd05406cda24c0a3\transformed\jetified-profileinstaller-1.3.0\AndroidManifest.xml:50:25-92
+87            </intent-filter>
+88        </receiver>
+89    </application>
+90
+91</manifest>

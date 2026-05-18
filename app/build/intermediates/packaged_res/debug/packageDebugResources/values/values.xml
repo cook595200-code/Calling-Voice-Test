@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="dark_gray">#212121</color>
+    <color name="green_success">#4CAF50</color>
+    <color name="light_gray">#BDBDBD</color>
+    <color name="red_button">#FFE53935</color>
+    <color name="red_button_pressed">#FFB71C1C</color>
+    <color name="red_fail">#F44336</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="yellow_text">#FFEE58</color>
+    <string name="app_name">Calling Voice Test</string>
+    <string name="listening">"음성 인식 중..."</string>
+    <string name="please_speak">"말씀해주세요..."</string>
+    <string name="press_me">저를 눌러주세요</string>
+    <string name="subtitle">🎤 음성 주문 실험중</string>
+    <style name="Theme.CallingVoiceTest" parent="Theme.AppCompat.NoActionBar">
+        
+        <item name="colorPrimary">@color/red_button</item>
+        <item name="colorPrimaryDark">@color/red_button_pressed</item>
+        <item name="colorAccent">@color/yellow_text</item>
+        
+        
+        <item name="android:windowBackground">@color/black</item>
+    </style>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Calling Voice Test</string>
+    <string name="press_me">저를 눌러주세요</string>
+    <string name="subtitle">🎤 음성 주문 실험중</string>
+    <string name="please_speak">"말씀해주세요..."</string>
+    <string name="listening">"음성 인식 중..."</string>
+</resources>

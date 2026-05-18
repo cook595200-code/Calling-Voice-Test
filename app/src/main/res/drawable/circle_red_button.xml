@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 눌렸을 때 상태 -->
+    <item android:state_pressed="true">
+        <shape android:shape="oval">
+            <solid android:color="@color/red_button_pressed" />
+            <stroke android:width="8dp" android:color="@color/white" />
+        </shape>
+    </item>
+    <!-- 평상시 상태 -->
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/red_button" />
+            <stroke android:width="8dp" android:color="@color/white" />
+        </shape>
+    </item>
+</selector>

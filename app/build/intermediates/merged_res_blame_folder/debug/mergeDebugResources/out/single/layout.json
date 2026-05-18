@@ -1,0 +1,22 @@
+[
+    {
+        "merged": "com.experiment.callingvoicetest.app-mergeDebugResources-31:/layout/dialog_table_config.xml",
+        "source": "com.experiment.callingvoicetest.app-main-34:/layout/dialog_table_config.xml"
+    },
+    {
+        "merged": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-mergeDebugResources-31:\\layout\\dialog_table_config.xml",
+        "source": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-main-34:\\layout\\dialog_table_config.xml"
+    },
+    {
+        "merged": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-mergeDebugResources-31:\\layout\\activity_history.xml",
+        "source": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-main-34:\\layout\\activity_history.xml"
+    },
+    {
+        "merged": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-mergeDebugResources-31:\\layout\\item_history.xml",
+        "source": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-main-34:\\layout\\item_history.xml"
+    },
+    {
+        "merged": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-mergeDebugResources-31:\\layout\\activity_main.xml",
+        "source": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-main-34:\\layout\\activity_main.xml"
+    }
+]

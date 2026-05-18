@@ -1,0 +1,38 @@
+[
+    {
+        "merged": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-debug-32:\\layout_item_history.xml.flat",
+        "source": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-main-34:\\layout\\item_history.xml"
+    },
+    {
+        "merged": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-debug-32:\\layout_activity_history.xml.flat",
+        "source": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-main-34:\\layout\\activity_history.xml"
+    },
+    {
+        "merged": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-debug-32:\\layout_dialog_table_config.xml.flat",
+        "source": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-main-34:\\layout\\dialog_table_config.xml"
+    },
+    {
+        "merged": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-debug-32:\\drawable_table_tag_bg.xml.flat",
+        "source": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-main-34:\\drawable\\table_tag_bg.xml"
+    },
+    {
+        "merged": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-debug-32:\\drawable_status_fail_bg.xml.flat",
+        "source": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-main-34:\\drawable\\status_fail_bg.xml"
+    },
+    {
+        "merged": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-debug-32:\\drawable_status_success_bg.xml.flat",
+        "source": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-main-34:\\drawable\\status_success_bg.xml"
+    },
+    {
+        "merged": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-debug-32:\\layout_activity_main.xml.flat",
+        "source": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-main-34:\\layout\\activity_main.xml"
+    },
+    {
+        "merged": "com.experiment.callingvoicetest.app-debug-32:/layout_dialog_table_config.xml.flat",
+        "source": "com.experiment.callingvoicetest.app-main-34:/layout/dialog_table_config.xml"
+    },
+    {
+        "merged": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-debug-32:\\drawable_circle_red_button.xml.flat",
+        "source": "C:\\Users\\USER\\.gradle\\daemon\\8.13\\com.experiment.callingvoicetest.app-main-34:\\drawable\\circle_red_button.xml"
+    }
+]
