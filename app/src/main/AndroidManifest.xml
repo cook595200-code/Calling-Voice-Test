@@ -4,6 +4,8 @@
 
     <!-- 마이크 음성 녹음 권한 (STT 필수) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 메인 PC 소켓 송신용 인터넷 권한 -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Android 11(API 30) 이상에서 SpeechRecognizer를 사용하기 위해 선언 필요 -->
     <queries>

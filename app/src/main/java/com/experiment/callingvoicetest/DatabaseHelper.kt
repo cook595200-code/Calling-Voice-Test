@@ -21,7 +21,7 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
 
     companion object {
         private const val DATABASE_NAME = "CallingVoiceTest.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
 
         const val TABLE_HISTORY = "history"
         const val COLUMN_ID = "id"
@@ -30,6 +30,12 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
         const val COLUMN_TABLE_NO = "table_no"
         const val COLUMN_TEXT = "text"
         const val COLUMN_STATUS = "status"
+
+        const val TABLE_LEARNING = "learning_rules"
+        const val COLUMN_L_ID = "id"
+        const val COLUMN_L_RAW_TEXT = "raw_text"
+        const val COLUMN_L_INTENT = "intent"
+        const val COLUMN_L_QUANTITY = "quantity"
 
         private const val CREATE_TABLE_HISTORY = """
             CREATE TABLE $TABLE_HISTORY (
@@ -41,15 +47,30 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
                 $COLUMN_STATUS TEXT
             )
         """
+
+        private const val CREATE_TABLE_LEARNING = """
+            CREATE TABLE $TABLE_LEARNING (
+                $COLUMN_L_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                $COLUMN_L_RAW_TEXT TEXT UNIQUE,
+                $COLUMN_L_INTENT TEXT,
+                $COLUMN_L_QUANTITY INTEGER
+            )
+        """
     }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(CREATE_TABLE_HISTORY)
+        db.execSQL(CREATE_TABLE_LEARNING)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_HISTORY")
-        onCreate(db)
+        if (oldVersion < 2) {
+            db.execSQL(CREATE_TABLE_LEARNING)
+        } else {
+            db.execSQL("DROP TABLE IF EXISTS $TABLE_HISTORY")
+            db.execSQL("DROP TABLE IF EXISTS $TABLE_LEARNING")
+            onCreate(db)
+        }
     }
 
     // 기록 추가 메소드
@@ -105,4 +126,34 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
         db.close()
         return result
     }
+
+    // 학습 룰 추가 또는 업데이트 (원문 기준 덮어쓰기)
+    fun insertOrUpdateLearningRule(rawText: String, intent: String, quantity: Int): Long {
+        val db = this.writableDatabase
+        val values = ContentValues().apply {
+            put(COLUMN_L_RAW_TEXT, rawText)
+            put(COLUMN_L_INTENT, intent)
+            put(COLUMN_L_QUANTITY, quantity)
+        }
+        val result = db.insertWithOnConflict(TABLE_LEARNING, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        db.close()
+        return result
+    }
+
+    // 학습 룰 조회 (저장된 룰에서 일치하는 원문이 있으면 Intent와 수량 반환)
+    fun findLearningRule(rawText: String): Pair<String, Int>? {
+        val db = this.readableDatabase
+        val query = "SELECT $COLUMN_L_INTENT, $COLUMN_L_QUANTITY FROM $TABLE_LEARNING WHERE $COLUMN_L_RAW_TEXT = ?"
+        val cursor = db.rawQuery(query, arrayOf(rawText))
+        var result: Pair<String, Int>? = null
+        if (cursor.moveToFirst()) {
+            val intent = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_L_INTENT))
+            val quantity = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_L_QUANTITY))
+            result = Pair(intent, quantity)
+        }
+        cursor.close()
+        db.close()
+        return result
+    }
 }
+

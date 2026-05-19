@@ -69,7 +69,7 @@
             android:insetBottom="0dp" />
     </LinearLayout>
 
-    <!-- 중앙 거대 빨간 원형 버튼 -->
+    <!-- 중앙 거대 빨간 원형 버튼 (상시 대기 표시 링) -->
     <androidx.appcompat.widget.AppCompatButton
         android:id="@+id/btnCallVoice"
         android:layout_width="380dp"
@@ -80,7 +80,7 @@
         android:gravity="center"
         android:lineSpacingExtra="12dp"
         android:padding="30dp"
-        android:text="저를 눌러주세요\n\n🎤 음성 주문 실험중"
+        android:text="사장님 대기 중\n\n🎤 언제든 불러주세요"
         android:textColor="@color/white"
         android:textSize="32sp"
         android:textStyle="bold"
@@ -102,7 +102,7 @@
         android:id="@+id/tvStatus"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="위의 빨간색 큰 버튼을 눌러주세요."
+        android:text="상시 대기 중: '사장님'을 불러보세요."
         android:textColor="@color/light_gray"
         android:textSize="24sp"
         android:textStyle="bold"

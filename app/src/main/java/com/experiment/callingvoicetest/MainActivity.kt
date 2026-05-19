@@ -55,11 +55,30 @@ class MainActivity : AppCompatActivity() {
     private var currentState = ConversationState.IDLE
     private var currentMenu: String = ""
     private var currentCount: Int = 1
+    private var lastRawSpeech: String = ""
+
+    // 복합 주문 데이터 모델 및 누적용 리스트
+    data class OrderItem(val item: String, var qty: Int)
+    private val currentOrders = mutableListOf<OrderItem>()
 
     // 타이머 및 핸들러
     private val handler = Handler(Looper.getMainLooper())
     private var isListening = false
     private var isTtsInitialized = false
+
+    // 5초 무응답 타임아웃 핸들러
+    private val speechTimeoutRunnable = Runnable {
+        if (currentState == ConversationState.WAITING_ORDER || currentState == ConversationState.CONFIRMING_ORDER) {
+            Log.d("CallingVoice", "5초 무응답 타임아웃 발생")
+            playBeepSound(false)
+            
+            val nextUtteranceId = if (currentState == ConversationState.WAITING_ORDER) "RETRY_ORDER_GUIDE" else "RETRY_CONFIRM_GUIDE"
+            val text = "잘 안 들렸습니다. 다시 말씀해주세요."
+            
+            cancelCurrentRecognitionOnly()
+            speakFeedback(text, nextUtteranceId)
+        }
+    }
 
     // 설정 키 상수
     private val PREF_NAME = "CallingVoicePref"
@@ -83,7 +102,7 @@ class MainActivity : AppCompatActivity() {
         val savedPcPort = sharedPreferences.getString(KEY_PC_PORT, "8888") ?: "8888"
 
         binding.tvTableNumber.text = "${savedTableNo}번"
-        binding.tvStatus.text = "음성 대기 중: '사장님'을 불러보세요."
+        binding.tvStatus.text = "상시 대기 중: '사장님'을 불러보세요."
 
         // SharedPreferences 초기 설정 보존
         sharedPreferences.edit().apply {
@@ -201,14 +220,13 @@ class MainActivity : AppCompatActivity() {
                 Log.d("CallingVoice", "TTS Done: $utteranceId")
                 handler.post {
                     when (utteranceId) {
-                        "WAKE_UP_GUIDE" -> {
-                            // "손님 말씀하세요" 출력 완료 -> 주문 접수 STT 시작
+                        "WAKE_UP_GUIDE", "RETRY_ORDER_GUIDE" -> {
+                            // "손님 말씀하세요" 또는 "다시 말씀해주세요" 출력 완료 -> 주문 접수 STT 시작
                             currentState = ConversationState.WAITING_ORDER
                             startSpeechRecognition()
                         }
-                        "CONFIRM_GUIDE" -> {
-                            // "계란찜 하나 추가할까요?" 출력 완료 -> 네/아니오 감지 STT 시작
-                            // currentState 는 CONFIRMING_ORDER 유지
+                        "CONFIRM_GUIDE", "RETRY_CONFIRM_GUIDE" -> {
+                            // "추가할까요?" 또는 "다시 말씀해주세요" 출력 완료 -> 네/아니오 감지 STT 시작
                             startSpeechRecognition()
                         }
                         "COMPLETE_GUIDE", "CANCEL_GUIDE" -> {
@@ -263,6 +281,13 @@ class MainActivity : AppCompatActivity() {
 
         cancelCurrentRecognitionOnly()
 
+        // IDLE이 아닌 대화 흐름 진행 시 무응답 방지를 위한 5초 타이머 스케줄링
+        handler.removeCallbacks(speechTimeoutRunnable)
+        if (currentState == ConversationState.WAITING_ORDER || currentState == ConversationState.CONFIRMING_ORDER) {
+            handler.postDelayed(speechTimeoutRunnable, 5000)
+            Log.d("CallingVoice", "5초 무응답 타임아웃 타이머 스케줄링 완료")
+        }
+
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
         
         // 고깃집 소음과 에코 차단을 위한 오디오 튜닝 힌트 및 STT 인텐트 구성
@@ -313,6 +338,8 @@ class MainActivity : AppCompatActivity() {
 
             override fun onBeginningOfSpeech() {
                 Log.d("CallingVoice", "Speech Beginning")
+                // 사용자가 말을 시작했으므로 5초 무응답 타이머 취소
+                handler.removeCallbacks(speechTimeoutRunnable)
                 if (currentState != ConversationState.IDLE) {
                     binding.tvStatus.text = "음성을 인식하는 중입니다..."
                 }
@@ -329,22 +356,38 @@ class MainActivity : AppCompatActivity() {
                 val errorMsg = getErrorMessage(error)
                 Log.d("CallingVoice", "STT Error: $errorMsg ($error)")
 
+                // 오류 발생 시 타이머 해제
+                handler.removeCallbacks(speechTimeoutRunnable)
+
                 if (currentState == ConversationState.IDLE) {
                     // 상시 대기 중 소음으로 인한 무반응/에러는 무음 재시작으로 자연스럽게 루프
                     startContinuousListeningDelayed(300)
                 } else {
-                    // 손님이 주문 또는 확답 중 말을 하지 않거나 실패했을 때
-                    binding.tvStatus.text = "인식 실패 ($errorMsg)"
-                    binding.tvStatus.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.red_fail))
-                    
-                    // 주문 대기 실패 시 또는 확인 실패 시 경고음 출력 후 상시 대기로 복귀
-                    playBeepSound(false)
-                    speakFeedback("잘 안 들렸습니다. 다시 사장님을 불러 주세요.", "CANCEL_GUIDE")
+                    // 손님이 주문 또는 확답 중일 때
+                    if (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || error == SpeechRecognizer.ERROR_NO_MATCH) {
+                        // Error 6 (무음/타임아웃) 이거나 Error 7 (매치 없음) 인 경우,
+                        // 피드백 멘트 없이 마이크를 다시 열어 상시 대기 및 입력을 계속 경청함
+                        Log.d("CallingVoice", "소음/무음 감지: 피드백 없이 재시작하여 대기 유지")
+                        handler.postDelayed({
+                            if (currentState == ConversationState.WAITING_ORDER || currentState == ConversationState.CONFIRMING_ORDER) {
+                                startSpeechRecognition()
+                            }
+                        }, 300)
+                    } else {
+                        // 그 외의 치명적 리소스 에러 등은 실패로 복구
+                        binding.tvStatus.text = "인식 실패 ($errorMsg)"
+                        binding.tvStatus.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.red_fail))
+                        
+                        playBeepSound(false)
+                        speakFeedback("잘 안 들렸습니다. 다시 사장님을 불러 주세요.", "CANCEL_GUIDE")
+                    }
                 }
             }
 
             override fun onResults(results: Bundle?) {
                 isListening = false
+                handler.removeCallbacks(speechTimeoutRunnable) // 결과가 왔으므로 타이머 취소
+                
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 val text = matches?.firstOrNull()?.trim() ?: ""
                 Log.d("CallingVoice", "STT Results: '$text', State: $currentState")
@@ -353,7 +396,8 @@ class MainActivity : AppCompatActivity() {
                     if (currentState == ConversationState.IDLE) {
                         startContinuousListeningDelayed(300)
                     } else {
-                        speakFeedback("다시 사장님을 불러 주세요.", "CANCEL_GUIDE")
+                        // 결과가 비어있어도 대기를 재시작하여 흐름 유지
+                        startSpeechRecognition()
                     }
                     return
                 }
@@ -365,7 +409,11 @@ class MainActivity : AppCompatActivity() {
                         if (text.contains("사장님") || text.contains("사장") || text.contains("사잔") || text.contains("사정")) {
                             triggerWakeUp()
                         } else {
-                            // "사장님" 호출이 아니면 즉시 상시 대기 재작동
+                            // "사장님" 호출이 아닌 다른 텍스트 오인식 시 SQLite에 비성공(성공여부 false) 기록 보관
+                            Log.d("CallingVoice", "호출어 오인식 기록: '$text'")
+                            saveRecordToDatabase("호출어 오인식: '$text'", isSuccess = false)
+                            
+                            // 즉시 상시 대기 재작동
                             startContinuousListeningDelayed(200)
                         }
                     }
@@ -415,17 +463,114 @@ class MainActivity : AppCompatActivity() {
         }, 300)
     }
 
-    // 5. 손님: "계란찜 하나요" 주문 텍스트 자연어 처리
+    // 취소 패턴 검사 및 동작 처리
+    private fun checkCancellation(text: String): Boolean {
+        // 전체 취소 키워드 검사 (특정 메뉴 언급 없이 "취소", "안할래" 등인 경우 포함)
+        val isTotalCancel = text.contains("전체 취소") || text.contains("전부 취소") || 
+                            (text.contains("취소") && !hasMenuMentioned(text)) || 
+                            text.contains("잠깐 취소") || text.contains("아니 취소")
+
+        if (isTotalCancel) {
+            handleTotalCancel()
+            return true
+        }
+
+        // 품목 일부 취소 검사 (예: "소주 빼주세요", "삼겹살은 취소")
+        val isItemCancel = text.contains("빼") || text.contains("제외") || text.contains("삭제") || text.contains("취소")
+        if (isItemCancel) {
+            val detectedMenus = getMentionedMenus(text)
+            if (detectedMenus.isNotEmpty()) {
+                var removedAny = false
+                for (menu in detectedMenus) {
+                    val removed = currentOrders.removeAll { it.item == menu }
+                    if (removed) removedAny = true
+                }
+
+                if (removedAny) {
+                    if (currentOrders.isNotEmpty()) {
+                        // 남은 주문 재확인 처리
+                        val remainingText = currentOrders.joinToString(", ") { "${it.item} ${it.qty}개" }
+                        val confirmSpeech = "일부 품목을 제외했습니다. $remainingText 추가할까요?"
+                        currentState = ConversationState.CONFIRMING_ORDER
+                        binding.tvStatus.text = "확인 대기 중: $confirmSpeech"
+                        binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.yellow_text))
+                        
+                        val params = Bundle().apply {
+                            putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "CONFIRM_GUIDE")
+                        }
+                        tts?.speak(confirmSpeech, TextToSpeech.QUEUE_FLUSH, params, "CONFIRM_GUIDE")
+                    } else {
+                        handleTotalCancel()
+                    }
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun hasMenuMentioned(text: String): Boolean {
+        return getMentionedMenus(text).isNotEmpty()
+    }
+
+    private fun getMentionedMenus(text: String): List<String> {
+        val intentMappings = mapOf(
+            "꼬들살" to listOf("꼬들살", "꼬들", "덜미살"),
+            "계란찜" to listOf("계란찜", "계란"),
+            "삼겹살" to listOf("삼겹살", "삼겹"),
+            "불판 교체" to listOf("불판"),
+            "콜라" to listOf("제로콜라", "제로 콜라", "콜라"),
+            "사이다" to listOf("칠성사이다", "칠성 사이다", "사이다"),
+            "소주" to listOf("소주"),
+            "맥주" to listOf("맥주"),
+            "공기밥" to listOf("공기밥", "공깃밥"),
+            "물" to listOf("물"),
+            "목살" to listOf("목살"),
+            "갈비" to listOf("갈비"),
+            "된장찌개" to listOf("된장찌개"),
+            "김치찌개" to listOf("김치찌개"),
+            "냉면" to listOf("물냉면", "비빔냉면", "냉면")
+        )
+        val list = mutableListOf<String>()
+        for ((intent, synonyms) in intentMappings) {
+            for (synonym in synonyms) {
+                if (text.contains(synonym)) {
+                    list.add(intent)
+                    break
+                }
+            }
+        }
+        return list
+    }
+
+    private fun handleTotalCancel() {
+        currentState = ConversationState.COMPLETING_ORDER
+        binding.tvStatus.text = "주문이 취소되었습니다."
+        binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.red_fail))
+        
+        saveRecordToDatabase("주문 전체 취소 (원문: $lastRawSpeech)", isSuccess = false)
+        speakFeedback("주문이 취소되었습니다. 대기 모드로 돌아갑니다.", "CANCEL_GUIDE")
+    }
+
+    // 5. 손님 주문 텍스트 자연어 처리 (복합 주문 반영)
     private fun processOrderSpeech(text: String) {
         binding.tvResult.text = text
+        lastRawSpeech = text // 학습용 원문 저장
         
-        val parsed = parseOrderNLP(text)
-        if (parsed != null) {
-            currentMenu = parsed.first
-            currentCount = parsed.second
+        // 0. 취소 표현이 감지되었는지 확인
+        if (checkCancellation(text)) {
+            return
+        }
+
+        val parsed = parseMultipleOrdersNLP(text)
+        if (parsed != null && parsed.isNotEmpty()) {
+            currentOrders.clear()
+            currentOrders.addAll(parsed)
             
-            // 6. AI: "계란찜 하나 추가할까요?"
-            val confirmSpeech = "${currentMenu} ${currentCount}개 추가할까요?"
+            val orderText = currentOrders.joinToString(", ") { 
+                if (it.item == "불판 교체") "불판 교체" else "${it.item} ${it.qty}개" 
+            }
+            val confirmSpeech = "$orderText 추가할까요?"
             currentState = ConversationState.CONFIRMING_ORDER
             
             binding.tvStatus.text = "확인 대기 중: $confirmSpeech"
@@ -445,9 +590,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // 7. 손님: "네" 대답 확인 처리
+    // 7. 손님: "네" 대답 확인 처리 (복합 주문 반영)
     private fun processConfirmationSpeech(text: String) {
-        // 긍정 표현 매칭 ("네", "예", "어", "응", "그래", "추가해", "올려", "맞아", "오케이")
+        // "소주 빼줘" 등 취소 의도가 확인되었는지 먼저 체크
+        if (checkCancellation(text)) {
+            return
+        }
+
+        // 긍정 표현 매칭
         val positivePatterns = listOf("네", "예", "어", "응", "그래", "추가", "올려", "맞아", "오케이", "오케", "넵")
         val negativePatterns = listOf("아니", "아뇨", "아니오", "취소", "틀렸어", "틀림", "놉")
 
@@ -472,70 +622,149 @@ class MainActivity : AppCompatActivity() {
             // 주문 수락 및 전송
             currentState = ConversationState.COMPLETING_ORDER
             
-            // 8. TTS: "계란찜 하나 올리겠습니다"
-            val completeSpeech = "${currentMenu} ${currentCount}개 올리겠습니다"
+            val orderText = currentOrders.joinToString(", ") { 
+                if (it.item == "불판 교체") "불판 교체" else "${it.item} ${it.qty}개" 
+            }
+            
+            val completeSpeech = if (currentOrders.size == 1 && currentOrders.first().item == "불판 교체") {
+                "불판 교체해 드리겠습니다"
+            } else {
+                "$orderText 올리겠습니다"
+            }
             binding.tvStatus.text = "주문 성공: $completeSpeech"
             binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.green_success))
             
-            // SQLite 기록 저장 (음성파일 저장 금지! 오직 텍스트 기록만 저장)
-            saveRecordToDatabase("${currentMenu} ${currentCount}개", isSuccess = true)
+            // 학습 데이터 SQLite 저장
+            if (lastRawSpeech.isNotEmpty() && currentOrders.isNotEmpty()) {
+                val intentStr = currentOrders.joinToString(",") { it.item }
+                val primaryQty = currentOrders.first().qty
+                dbHelper.insertOrUpdateLearningRule(lastRawSpeech, intentStr, primaryQty)
+                Log.d("CallingVoice", "메뉴 학습 완료: '$lastRawSpeech' -> Intent: '$intentStr'")
+                Toast.makeText(this@MainActivity, "🤖 학습 완료: '$lastRawSpeech' -> $intentStr", Toast.LENGTH_LONG).show()
+            }
 
-            // 9. JSON 데이터 생성 및 10. 로컬 WIFI로 메인 PC 전송
-            sendOrderToPc(currentMenu, currentCount)
+            // SQLite 기록 저장
+            val dbRecordText = "원문: $lastRawSpeech (Intent: $orderText)"
+            saveRecordToDatabase(dbRecordText, isSuccess = true)
+
+            // 9. JSON 데이터 생성 및 10. 로컬 WIFI로 메인 PC 전송 (복합 전송 대응)
+            sendOrderToPcMultiple(currentOrders)
 
             speakFeedback(completeSpeech, "COMPLETE_GUIDE")
         } else {
-            // 주문 취소
-            currentState = ConversationState.COMPLETING_ORDER
-            binding.tvStatus.text = "주문이 취소되었습니다."
-            binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.red_fail))
-            
-            saveRecordToDatabase("주문 취소: ${currentMenu} ${currentCount}개", isSuccess = false)
-            
-            speakFeedback("주문이 취소되었습니다. 대기 모드로 돌아갑니다.", "CANCEL_GUIDE")
+            handleTotalCancel()
         }
     }
 
-    // 고깃집 소음과 텍스트 유연함을 견디는 한국어 정규식 & 키워드 분석 NLP
-    private fun parseOrderNLP(text: String): Pair<String, Int>? {
-        val menuKeywords = listOf(
-            "삼겹살", "목살", "갈비", "계란찜", "된장찌개", "김치찌개", "물냉면", "비빔냉면", "냉면", "공기밥", "공깃밥", "소주", "맥주", "콜라", "사이다"
-        )
-        
-        var detectedMenu: String? = null
-        for (menu in menuKeywords) {
-            if (text.contains(menu)) {
-                detectedMenu = menu
-                break
-            }
+    // 복합 주문 파싱을 처리하는 보조 수량 파싱 함수
+    private fun parseQuantity(segment: String): Int {
+        // 1. 숫자 정규식 매칭 (예: 2인분, 2개, 3 등)
+        val numberPattern = java.util.regex.Pattern.compile("(\\d+)\\s*(인분|개|병|잔|그릇|개짜리)?")
+        val matcher = numberPattern.matcher(segment)
+        if (matcher.find()) {
+            val numStr = matcher.group(1)
+            val parsed = numStr?.toIntOrNull()
+            if (parsed != null) return parsed
         }
 
-        if (detectedMenu == null) return null
-
-        // 한글 숫자 매핑 딕셔너리
+        // 2. 한글 수량 키워드 매칭
         val quantityMap = mapOf(
-            "하나" to 1, "한" to 1, "일" to 1, "1" to 1,
-            "둘" to 2, "두" to 2, "이" to 2, "2" to 2,
-            "셋" to 3, "세" to 3, "삼" to 3, "3" to 3,
-            "넷" to 4, "네" to 4, "사" to 4, "4" to 4,
-            "다섯" to 5, "오" to 5, "5" to 5,
-            "여섯" to 6, "육" to 6, "6" to 6,
-            "일곱" to 7, "칠" to 7, "7" to 7,
-            "여덟" to 8, "팔" to 8, "8" to 8,
-            "아홉" to 9, "구" to 9, "9" to 9,
-            "열" to 10, "십" to 10, "10" to 10
+            "하나" to 1, "한" to 1, "일" to 1,
+            "둘" to 2, "두" to 2, "이" to 2,
+            "셋" to 3, "세" to 3, "삼" to 3,
+            "넷" to 4, "네" to 4, "사" to 4,
+            "다섯" to 5, "오" to 5,
+            "여섯" to 6, "육" to 6,
+            "일곱" to 7, "칠" to 7,
+            "여덟" to 8, "팔" to 8,
+            "아홉" to 9, "구" to 9,
+            "열" to 10, "십" to 10
         )
 
-        var count = 1
         for ((key, value) in quantityMap) {
-            // 메뉴 이름 뒤에 오는 수량 수식 감지
-            if (text.contains(key)) {
-                count = value
-                break
+            if (segment.contains(key)) {
+                return value
+            }
+        }
+        return 1
+    }
+
+    // 복합 주문 파싱 핵심 로직
+    private fun parseMultipleOrdersNLP(text: String): List<OrderItem>? {
+        // 1. SQLite 누적 데이터 기반 학습 규칙을 먼저 매칭 (인식률 개선 구조)
+        val learnedRule = dbHelper.findLearningRule(text)
+        if (learnedRule != null) {
+            val intents = learnedRule.first.split(",")
+            val qty = learnedRule.second
+            val list = mutableListOf<OrderItem>()
+            for (intent in intents) {
+                if (intent.isNotEmpty()) {
+                    list.add(OrderItem(intent.trim(), qty))
+                }
+            }
+            if (list.isNotEmpty()) {
+                Log.d("CallingVoice", "DB 학습 규칙 적용 성공: '$text' -> $list")
+                Toast.makeText(this@MainActivity, "💡 학습 규칙 적용: '$text' -> ${learnedRule.first}", Toast.LENGTH_LONG).show()
+                return list
             }
         }
 
-        return Pair(detectedMenu, count)
+        // 2. 하드코딩된 규칙 기반 Intent 추출
+        val intentMappings = mapOf(
+            "꼬들살" to listOf("꼬들살", "꼬들", "덜미살"),
+            "계란찜" to listOf("계란찜", "계란"),
+            "삼겹살" to listOf("삼겹살", "삼겹"),
+            "불판 교체" to listOf("불판 갈아줘", "불판 바꿔줘", "불판 교체", "불판"),
+            "콜라" to listOf("제로콜라", "제로 콜라", "콜라"),
+            "사이다" to listOf("칠성사이다", "칠성 사이다", "사이다"),
+            "소주" to listOf("소주"),
+            "맥주" to listOf("맥주"),
+            "공기밥" to listOf("공기밥", "공깃밥"),
+            "물" to listOf("물"),
+            "목살" to listOf("목살"),
+            "갈비" to listOf("갈비"),
+            "된장찌개" to listOf("된장찌개"),
+            "김치찌개" to listOf("김치찌개"),
+            "냉면" to listOf("물냉면", "비빔냉면", "냉면")
+        )
+
+        data class TempMatch(val intent: String, val keyword: String, val index: Int)
+        val matches = mutableListOf<TempMatch>()
+
+        for ((intent, synonyms) in intentMappings) {
+            for (synonym in synonyms) {
+                var index = text.indexOf(synonym)
+                while (index != -1) {
+                    // 키워드가 겹치는 경우 예방
+                    val isDuplicate = matches.any { 
+                        (it.index <= index && index < it.index + it.keyword.length) ||
+                        (index <= it.index && it.index < index + synonym.length)
+                    }
+                    if (!isDuplicate) {
+                        matches.add(TempMatch(intent, synonym, index))
+                    }
+                    index = text.indexOf(synonym, index + 1)
+                }
+            }
+        }
+
+        if (matches.isEmpty()) return null
+
+        // 등장 위치 순 정렬
+        matches.sortBy { it.index }
+
+        val orderItems = mutableListOf<OrderItem>()
+        for (i in 0 until matches.size) {
+            val current = matches[i]
+            val start = current.index + current.keyword.length
+            val end = if (i + 1 < matches.size) matches[i + 1].index else text.length
+            
+            val segment = if (start <= end) text.substring(start, end) else ""
+            val qty = if (current.intent == "불판 교체") 1 else parseQuantity(segment)
+            orderItems.add(OrderItem(current.intent, qty))
+        }
+
+        return orderItems
     }
 
     // 피드백 읽기 전용 TTS 실행 편의 함수
@@ -561,8 +790,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // 10. 로컬 WIFI로 메인 PC 전송 (비동기 소켓 전송)
-    private fun sendOrderToPc(menu: String, count: Int) {
+    // 10. 로컬 WIFI로 메인 PC 전송 (복합 주문 JSON 대응)
+    private fun sendOrderToPcMultiple(orders: List<OrderItem>) {
         val tableNo = sharedPreferences.getString(KEY_TABLE_NO, "3") ?: "3"
         val pcIp = sharedPreferences.getString(KEY_PC_IP, "192.168.0.100") ?: "192.168.0.100"
         val pcPortString = sharedPreferences.getString(KEY_PC_PORT, "8888") ?: "8888"
@@ -571,8 +800,15 @@ class MainActivity : AppCompatActivity() {
         // JSON 데이터 생성
         val jsonObject = JSONObject().apply {
             put("table", tableNo)
-            put("item", menu)
-            put("count", count)
+            val jsonArray = org.json.JSONArray()
+            for (order in orders) {
+                val itemObj = JSONObject().apply {
+                    put("item", order.item)
+                    put("qty", order.qty)
+                }
+                jsonArray.put(itemObj)
+            }
+            put("orders", jsonArray)
             put("time", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.KOREA).format(Date()))
         }
         val jsonString = jsonObject.toString()
@@ -583,11 +819,9 @@ class MainActivity : AppCompatActivity() {
             var outStream: OutputStream? = null
             try {
                 socket = Socket()
-                // 연결 제한시간 3초 설정
                 socket.connect(InetSocketAddress(pcIp, pcPort), 3000)
                 outStream = socket.getOutputStream()
                 
-                // JSON 문자열을 UTF-8 바이트 스트림으로 송출
                 outStream.write(jsonString.toByteArray(Charsets.UTF_8))
                 outStream.flush()
                 

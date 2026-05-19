@@ -159,8 +159,7 @@ class PcOrderReceiver:
             self.empty_label = None
             
         table = order_data.get("table", "알 수 없음")
-        item = order_data.get("item", "알 수 없음")
-        count = order_data.get("count", 1)
+        orders = order_data.get("orders", [])
         order_time = order_data.get("time", "")
 
         # 주문 카드 컨테이너 프레임
@@ -171,7 +170,6 @@ class PcOrderReceiver:
         info_frame = tk.Frame(card, bg=self.card_bg)
         info_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         
-        # 11. PC 프로그램 화면 표시: "3번 테이블 계란찜 1개 추가"
         table_label = tk.Label(
             info_frame, 
             text=f"{table}번 테이블", 
@@ -181,14 +179,36 @@ class PcOrderReceiver:
         )
         table_label.pack(anchor="w")
         
-        order_detail = tk.Label(
-            info_frame, 
-            text=f"👉 {item} {count}개 추가", 
-            font=("Inter", 16, "bold"), 
-            bg=self.card_bg, 
-            fg=self.text_color
-        )
-        order_detail.pack(anchor="w", pady=5)
+        # 복합 주문 아이템 표시
+        if orders:
+            for ord_item in orders:
+                item_name = ord_item.get("item", "알 수 없음")
+                qty = ord_item.get("qty", 1)
+                
+                # 불판 교체 등 특수 항목 대응
+                detail_text = f"👉 {item_name}" if item_name == "불판 교체" else f"👉 {item_name} {qty}개 추가"
+                
+                order_detail = tk.Label(
+                    info_frame, 
+                    text=detail_text, 
+                    font=("Inter", 16, "bold"), 
+                    bg=self.card_bg, 
+                    fg=self.text_color
+                )
+                order_detail.pack(anchor="w", pady=2)
+        else:
+            # 단일 품목 하위 호환
+            item_name = order_data.get("item", "알 수 없음")
+            qty = order_data.get("count", 1)
+            detail_text = f"👉 {item_name}" if item_name == "불판 교체" else f"👉 {item_name} {qty}개 추가"
+            order_detail = tk.Label(
+                info_frame, 
+                text=detail_text, 
+                font=("Inter", 16, "bold"), 
+                bg=self.card_bg, 
+                fg=self.text_color
+            )
+            order_detail.pack(anchor="w", pady=2)
         
         time_label = tk.Label(
             info_frame, 
@@ -197,7 +217,7 @@ class PcOrderReceiver:
             bg=self.card_bg, 
             fg=self.gray_text
         )
-        time_label.pack(anchor="w")
+        time_label.pack(anchor="w", pady=(5, 0))
         
         # 12. 직원 확인 버튼
         confirm_btn = tk.Button(

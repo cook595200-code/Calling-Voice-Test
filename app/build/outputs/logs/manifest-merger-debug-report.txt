@@ -1,9 +1,9 @@
 -- Merging decision tree log ---
 manifest
-ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:2:1-40:12
-INJECTED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:2:1-40:12
-INJECTED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:2:1-40:12
-INJECTED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:2:1-40:12
+ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:2:1-42:12
+INJECTED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:2:1-42:12
+INJECTED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:2:1-42:12
+INJECTED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:2:1-42:12
 MERGED from [androidx.databinding:viewbinding:8.13.2] C:\Users\USER\.gradle\caches\8.13\transforms\0ece2e74962cbe2eb71d170ab8f1f717\transformed\jetified-viewbinding-8.13.2\AndroidManifest.xml:2:1-7:12
 MERGED from [com.google.android.material:material:1.11.0] C:\Users\USER\.gradle\caches\8.13\transforms\d8e51b18f1ad46f3009db3895a063f95\transformed\material-1.11.0\AndroidManifest.xml:17:1-24:12
 MERGED from [androidx.constraintlayout:constraintlayout:2.1.4] C:\Users\USER\.gradle\caches\8.13\transforms\fb9c68771626ee5cc299cdac7408eec6\transformed\constraintlayout-2.1.4\AndroidManifest.xml:2:1-11:12
@@ -61,17 +61,21 @@ uses-permission#android.permission.RECORD_AUDIO
 ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:6:5-71
 	android:name
 		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:6:22-68
-queries
-ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:9:5-13:15
-intent#action:name:android.speech.RecognitionService
-ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:10:9-12:18
-action#android.speech.RecognitionService
-ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:11:13-72
+uses-permission#android.permission.INTERNET
+ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:8:5-67
 	android:name
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:11:21-69
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:8:22-64
+queries
+ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:11:5-15:15
+intent#action:name:android.speech.RecognitionService
+ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:12:9-14:18
+action#android.speech.RecognitionService
+ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:13:13-72
+	android:name
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:13:21-69
 application
-ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:15:5-38:19
-INJECTED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:15:5-38:19
+ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:17:5-40:19
+INJECTED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:17:5-40:19
 MERGED from [com.google.android.material:material:1.11.0] C:\Users\USER\.gradle\caches\8.13\transforms\d8e51b18f1ad46f3009db3895a063f95\transformed\material-1.11.0\AndroidManifest.xml:22:5-20
 MERGED from [com.google.android.material:material:1.11.0] C:\Users\USER\.gradle\caches\8.13\transforms\d8e51b18f1ad46f3009db3895a063f95\transformed\material-1.11.0\AndroidManifest.xml:22:5-20
 MERGED from [androidx.constraintlayout:constraintlayout:2.1.4] C:\Users\USER\.gradle\caches\8.13\transforms\fb9c68771626ee5cc299cdac7408eec6\transformed\constraintlayout-2.1.4\AndroidManifest.xml:9:5-20
@@ -89,49 +93,49 @@ MERGED from [androidx.profileinstaller:profileinstaller:1.3.0] C:\Users\USER\.gr
 MERGED from [androidx.startup:startup-runtime:1.1.1] C:\Users\USER\.gradle\caches\8.13\transforms\4009683a95d035d4941ffe7cbfe569e1\transformed\jetified-startup-runtime-1.1.1\AndroidManifest.xml:25:5-31:19
 MERGED from [androidx.startup:startup-runtime:1.1.1] C:\Users\USER\.gradle\caches\8.13\transforms\4009683a95d035d4941ffe7cbfe569e1\transformed\jetified-startup-runtime-1.1.1\AndroidManifest.xml:25:5-31:19
 	tools:targetApi
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:21:9-29
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:23:9-29
 	android:extractNativeLibs
 		INJECTED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml
 	android:appComponentFactory
 		ADDED from [androidx.core:core:1.12.0] C:\Users\USER\.gradle\caches\8.13\transforms\d9feebde8810c7fe4b995f32bac608a3\transformed\core-1.12.0\AndroidManifest.xml:28:18-86
 	android:supportsRtl
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:19:9-35
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:21:9-35
 	android:label
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:18:9-41
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:20:9-41
 	android:icon
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:17:9-58
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:19:9-58
 	android:allowBackup
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:16:9-35
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:18:9-35
 	android:theme
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:20:9-54
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:22:9-54
 activity#com.experiment.callingvoicetest.MainActivity
-ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:23:9-31:20
+ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:25:9-33:20
 	android:screenOrientation
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:26:13-50
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:28:13-50
 	android:exported
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:25:13-36
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:27:13-36
 	android:name
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:24:13-41
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:26:13-41
 intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
-ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:27:13-30:29
+ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:29:13-32:29
 action#android.intent.action.MAIN
-ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:28:17-69
+ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:30:17-69
 	android:name
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:28:25-66
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:30:25-66
 category#android.intent.category.LAUNCHER
-ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:29:17-77
+ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:31:17-77
 	android:name
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:29:27-74
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:31:27-74
 activity#com.experiment.callingvoicetest.HistoryActivity
-ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:33:9-37:40
+ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:35:9-39:40
 	android:screenOrientation
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:36:13-50
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:38:13-50
 	android:label
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:37:13-37
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:39:13-37
 	android:exported
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:35:13-37
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:37:13-37
 	android:name
-		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:34:13-44
+		ADDED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml:36:13-44
 uses-sdk
 INJECTED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml reason: use-sdk injection requested
 INJECTED from D:\Calling Voice Button\app\src\main\AndroidManifest.xml
