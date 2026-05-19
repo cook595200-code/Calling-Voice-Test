@@ -60,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     // 복합 주문 데이터 모델 및 누적용 리스트
     data class OrderItem(val item: String, var qty: Int)
     private val currentOrders = mutableListOf<OrderItem>()
+    private val lastSuccessfulOrders = mutableListOf<OrderItem>()
 
     // 타이머 및 핸들러
     private val handler = Handler(Looper.getMainLooper())
@@ -552,7 +553,7 @@ class MainActivity : AppCompatActivity() {
         speakFeedback("주문이 취소되었습니다. 대기 모드로 돌아갑니다.", "CANCEL_GUIDE")
     }
 
-    // 5. 손님 주문 텍스트 자연어 처리 (복합 주문 반영)
+    // 5. 손님 주문 텍스트 자연어 처리 (복합 주문 및 특수 인텐트 반영)
     private fun processOrderSpeech(text: String) {
         binding.tvResult.text = text
         lastRawSpeech = text // 학습용 원문 저장
@@ -562,24 +563,44 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        // 특수 인텐트 1: "아까처럼", "같은 걸로"
+        val isRepeatIntent = text.contains("아까처럼") || text.contains("같은 걸로") || text.contains("같은걸로") || text.contains("방금 전처럼") || text.contains("방금처럼")
+        if (isRepeatIntent) {
+            if (lastSuccessfulOrders.isNotEmpty()) {
+                currentOrders.clear()
+                currentOrders.addAll(lastSuccessfulOrders.map { OrderItem(it.item, it.qty) })
+                askForOrderConfirmation()
+            } else {
+                binding.tvStatus.text = "이전 주문 내역 없음"
+                binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.red_fail))
+                playBeepSound(false)
+                speakFeedback("이전 주문 내역이 없습니다. 다시 말씀해주세요.", "CANCEL_GUIDE")
+            }
+            return
+        }
+
+        // 특수 인텐트 2: "하나 더", "더 줘"
+        val isAddOneIntent = text.contains("하나 더") || text.contains("한개 더") || text.contains("한 개 더") || text.contains("더 줘") || text.contains("더줘") || text.contains("추가") || text.contains("더")
+        if (isAddOneIntent) {
+            if (currentOrders.isNotEmpty()) {
+                for (item in currentOrders) {
+                    item.qty += 1
+                }
+                askForOrderConfirmation()
+                return
+            } else if (lastSuccessfulOrders.isNotEmpty()) {
+                currentOrders.clear()
+                currentOrders.addAll(lastSuccessfulOrders.map { OrderItem(it.item, it.qty + 1) })
+                askForOrderConfirmation()
+                return
+            }
+        }
+
         val parsed = parseMultipleOrdersNLP(text)
         if (parsed != null && parsed.isNotEmpty()) {
             currentOrders.clear()
             currentOrders.addAll(parsed)
-            
-            val orderText = currentOrders.joinToString(", ") { 
-                if (it.item == "불판 교체") "불판 교체" else "${it.item} ${it.qty}개" 
-            }
-            val confirmSpeech = "$orderText 추가할까요?"
-            currentState = ConversationState.CONFIRMING_ORDER
-            
-            binding.tvStatus.text = "확인 대기 중: $confirmSpeech"
-            binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.yellow_text))
-            
-            val params = Bundle().apply {
-                putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "CONFIRM_GUIDE")
-            }
-            tts?.speak(confirmSpeech, TextToSpeech.QUEUE_FLUSH, params, "CONFIRM_GUIDE")
+            askForOrderConfirmation()
         } else {
             // 소리나는 고깃집 환경을 감안해 메뉴가 분석 안 될 때 대응
             binding.tvStatus.text = "메뉴 파악 불가: '$text'"
@@ -590,10 +611,41 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // 7. 손님: "네" 대답 확인 처리 (복합 주문 반영)
+    private fun askForOrderConfirmation() {
+        val orderText = currentOrders.joinToString(", ") { 
+            if (it.item == "불판교체") "불판교체" else "${it.item} ${it.qty}개" 
+        }
+        val confirmSpeech = "$orderText 맞습니까?"
+        currentState = ConversationState.CONFIRMING_ORDER
+        
+        binding.tvStatus.text = "확인 대기 중: $confirmSpeech"
+        binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.yellow_text))
+        
+        val params = Bundle().apply {
+            putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "CONFIRM_GUIDE")
+        }
+        tts?.speak(confirmSpeech, TextToSpeech.QUEUE_FLUSH, params, "CONFIRM_GUIDE")
+    }
+
+    // 7. 손님: "네" 대답 확인 처리 (복합 주문 및 실전 주문 수정 반영)
     private fun processConfirmationSpeech(text: String) {
         // "소주 빼줘" 등 취소 의도가 확인되었는지 먼저 체크
         if (checkCancellation(text)) {
+            return
+        }
+
+        // 실전 주문 수정 흐름: 메뉴 및 수량 파싱이 먼저 검출된다면 주문 수정/병합으로 진행
+        val parsedCorrection = parseMultipleOrdersNLP(text)
+        if (parsedCorrection != null && parsedCorrection.isNotEmpty()) {
+            for (newItem in parsedCorrection) {
+                val existing = currentOrders.find { it.item == newItem.item }
+                if (existing != null) {
+                    existing.qty = newItem.qty // 수량 수정
+                } else {
+                    currentOrders.add(newItem) // 신규 품목 추가
+                }
+            }
+            askForOrderConfirmation() // 수정된 주문 목록으로 다시 확인 대기
             return
         }
 
@@ -623,17 +675,21 @@ class MainActivity : AppCompatActivity() {
             currentState = ConversationState.COMPLETING_ORDER
             
             val orderText = currentOrders.joinToString(", ") { 
-                if (it.item == "불판 교체") "불판 교체" else "${it.item} ${it.qty}개" 
+                if (it.item == "불판교체") "불판교체" else "${it.item} ${it.qty}개" 
             }
             
-            val completeSpeech = if (currentOrders.size == 1 && currentOrders.first().item == "불판 교체") {
-                "불판 교체해 드리겠습니다"
+            val completeSpeech = if (currentOrders.size == 1 && currentOrders.first().item == "불판교체") {
+                "불판교체해 드리겠습니다"
             } else {
                 "$orderText 올리겠습니다"
             }
             binding.tvStatus.text = "주문 성공: $completeSpeech"
             binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.green_success))
             
+            // 성공 주문 보관 (아까처럼 / 같은 걸로 대응)
+            lastSuccessfulOrders.clear()
+            lastSuccessfulOrders.addAll(currentOrders.map { OrderItem(it.item, it.qty) })
+
             // 학습 데이터 SQLite 저장
             if (lastRawSpeech.isNotEmpty() && currentOrders.isNotEmpty()) {
                 val intentStr = currentOrders.joinToString(",") { it.item }
