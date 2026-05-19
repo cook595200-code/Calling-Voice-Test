@@ -185,8 +185,8 @@ class PcOrderReceiver:
                 item_name = ord_item.get("item", "알 수 없음")
                 qty = ord_item.get("qty", 1)
                 
-                # 불판 교체 등 특수 항목 대응
-                detail_text = f"👉 {item_name}" if item_name == "불판 교체" else f"👉 {item_name} {qty}개 추가"
+                # 불판교체 등 특수 항목 대응
+                detail_text = "👉 불판 교체" if item_name in ["불판교체", "불판 교체"] else f"👉 {item_name} {qty}개 추가"
                 
                 order_detail = tk.Label(
                     info_frame, 
@@ -200,7 +200,7 @@ class PcOrderReceiver:
             # 단일 품목 하위 호환
             item_name = order_data.get("item", "알 수 없음")
             qty = order_data.get("count", 1)
-            detail_text = f"👉 {item_name}" if item_name == "불판 교체" else f"👉 {item_name} {qty}개 추가"
+            detail_text = "👉 불판 교체" if item_name in ["불판교체", "불판 교체"] else f"👉 {item_name} {qty}개 추가"
             order_detail = tk.Label(
                 info_frame, 
                 text=detail_text, 

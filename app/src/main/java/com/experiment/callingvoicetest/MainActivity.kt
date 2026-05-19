@@ -515,12 +515,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun getMentionedMenus(text: String): List<String> {
         val intentMappings = mapOf(
-            "꼬들살" to listOf("꼬들살", "꼬들", "덜미살"),
-            "계란찜" to listOf("계란찜", "계란"),
+            "꼬들살" to listOf("꼬들살 줘", "꼬들 하나", "꼬들살", "덜미살"),
+            "계란찜" to listOf("계란찜 하나", "계란 하나요", "계란찜 줘", "계란찜", "찜 하나"),
             "삼겹살" to listOf("삼겹살", "삼겹"),
-            "불판 교체" to listOf("불판"),
-            "콜라" to listOf("제로콜라", "제로 콜라", "콜라"),
-            "사이다" to listOf("칠성사이다", "칠성 사이다", "사이다"),
+            "불판교체" to listOf("불판 갈아줘", "불판 바꿔줘", "판 갈아줘", "불판 부탁", "불판 교체"),
+            "콜라" to listOf("제로콜라", "콜라"),
+            "사이다" to listOf("칠성사이다", "칠성 하나", "사이다 하나", "사이다"),
             "소주" to listOf("소주"),
             "맥주" to listOf("맥주"),
             "공기밥" to listOf("공기밥", "공깃밥"),
@@ -711,12 +711,12 @@ class MainActivity : AppCompatActivity() {
 
         // 2. 하드코딩된 규칙 기반 Intent 추출
         val intentMappings = mapOf(
-            "꼬들살" to listOf("꼬들살", "꼬들", "덜미살"),
-            "계란찜" to listOf("계란찜", "계란"),
+            "꼬들살" to listOf("꼬들살 줘", "꼬들 하나", "꼬들살", "덜미살"),
+            "계란찜" to listOf("계란찜 하나", "계란 하나요", "계란찜 줘", "계란찜", "찜 하나"),
             "삼겹살" to listOf("삼겹살", "삼겹"),
-            "불판 교체" to listOf("불판 갈아줘", "불판 바꿔줘", "불판 교체", "불판"),
-            "콜라" to listOf("제로콜라", "제로 콜라", "콜라"),
-            "사이다" to listOf("칠성사이다", "칠성 사이다", "사이다"),
+            "불판교체" to listOf("불판 갈아줘", "불판 바꿔줘", "판 갈아줘", "불판 부탁", "불판 교체"),
+            "콜라" to listOf("제로콜라", "콜라"),
+            "사이다" to listOf("칠성사이다", "칠성 하나", "사이다 하나", "사이다"),
             "소주" to listOf("소주"),
             "맥주" to listOf("맥주"),
             "공기밥" to listOf("공기밥", "공깃밥"),
@@ -760,7 +760,7 @@ class MainActivity : AppCompatActivity() {
             val end = if (i + 1 < matches.size) matches[i + 1].index else text.length
             
             val segment = if (start <= end) text.substring(start, end) else ""
-            val qty = if (current.intent == "불판 교체") 1 else parseQuantity(segment)
+            val qty = if (current.intent == "불판교체") 1 else parseQuantity(segment)
             orderItems.add(OrderItem(current.intent, qty))
         }
 
