@@ -134,9 +134,20 @@ class PcOrderReceiver:
                 order_data = self.order_queue.get_nowait()
                 self.add_order_card(order_data)
                 self.play_ding_sound()
+                self.bring_to_front()
             except queue.Empty:
                 break
         self.root.after(100, self.process_queue)
+
+    def bring_to_front(self):
+        try:
+            self.root.deiconify()
+            self.root.lift()
+            self.root.attributes('-topmost', True)
+            self.root.after(1200, lambda: self.root.attributes('-topmost', False))
+            self.root.focus_force()
+        except Exception as e:
+            print(f"bring_to_front error: {e}")
 
     def play_ding_sound(self):
         # 11. PC 프로그램: 띵 소리 출력 (winsound 사용)
@@ -160,52 +171,77 @@ class PcOrderReceiver:
             
         table = order_data.get("table", "알 수 없음")
         orders = order_data.get("orders", [])
+        msg_type = order_data.get("type", "order")
         order_time = order_data.get("time", "")
 
+        # 사장님 호출 전용 카드 디자인 분기
+        is_call = (msg_type == "call") or (order_data.get("item") == "📢 사장님 호출!")
+        card_border_color = "#FFD700" if is_call else "#444444"
+        card_bg = "#2A2A1A" if is_call else self.card_bg
+
         # 주문 카드 컨테이너 프레임
-        card = tk.Frame(self.scrollable_frame, bg=self.card_bg, bd=2, relief=tk.RIDGE, padx=15, pady=15)
+        card = tk.Frame(self.scrollable_frame, bg=card_bg, bd=2, relief=tk.RIDGE, highlightbackground=card_border_color, highlightthickness=2, padx=15, pady=15)
         card.pack(fill=tk.X, pady=10, padx=5)
         
         # 좌측 주문 텍스트 정보 프레임
-        info_frame = tk.Frame(card, bg=self.card_bg)
+        info_frame = tk.Frame(card, bg=card_bg)
         info_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         
         table_label = tk.Label(
             info_frame, 
-            text=f"{table}번 테이블", 
+            text=f"🔔 {table}번 테이블" if is_call else f"{table}번 테이블", 
             font=("Inter", 18, "bold"), 
-            bg=self.card_bg, 
+            bg=card_bg, 
             fg=self.accent_color
         )
         table_label.pack(anchor="w")
         
-        # 복합 주문 아이템 표시
-        if orders:
+        def format_item_text(name, count):
+            refills = ["상추", "깻잎", "마늘", "고추", "쌈장", "기름장", "소금", "와사비", "김치", "콩나물", "파채", "양파절임", "쌈무", "반찬리필"]
+            services = ["불판교체", "숯불추가", "숯불빼기", "불조절", "고기커팅", "배기통조절", "계산요청", "영수증", "포장요청", "직원호출"]
+            supplies = ["빨대", "앞치마", "물티슈", "냅킨", "앞접시", "물컵", "소주잔", "맥주잔", "얼음컵", "숟가락", "젓가락", "수저세트", "포크", "가위", "집게", "병따개", "아기의자"]
+            
+            if name in services:
+                return f"🛠️ {name}"
+            elif name in refills:
+                return f"🥗 {name} 리필"
+            elif name in supplies:
+                return f"🥢 {name} {count}개"
+            else:
+                return f"👉 {name} {count}개"
+
+        if is_call:
+            call_detail = tk.Label(
+                info_frame, 
+                text="📢 [사장님!] 음성 호출 발생", 
+                font=("Inter", 16, "bold"), 
+                bg=card_bg, 
+                fg="#FF5252"
+            )
+            call_detail.pack(anchor="w", pady=2)
+        elif orders:
             for ord_item in orders:
                 item_name = ord_item.get("item", "알 수 없음")
                 qty = ord_item.get("qty", 1)
-                
-                # 불판교체 등 특수 항목 대응
-                detail_text = "👉 불판 교체" if item_name in ["불판교체", "불판 교체"] else f"👉 {item_name} {qty}개 추가"
+                detail_text = format_item_text(item_name, qty)
                 
                 order_detail = tk.Label(
                     info_frame, 
                     text=detail_text, 
                     font=("Inter", 16, "bold"), 
-                    bg=self.card_bg, 
+                    bg=card_bg, 
                     fg=self.text_color
                 )
                 order_detail.pack(anchor="w", pady=2)
         else:
-            # 단일 품목 하위 호환
             item_name = order_data.get("item", "알 수 없음")
             qty = order_data.get("count", 1)
-            detail_text = "👉 불판 교체" if item_name in ["불판교체", "불판 교체"] else f"👉 {item_name} {qty}개 추가"
+            detail_text = format_item_text(item_name, qty)
             order_detail = tk.Label(
                 info_frame, 
                 text=detail_text, 
                 font=("Inter", 16, "bold"), 
-                bg=self.card_bg, 
+                bg=card_bg, 
                 fg=self.text_color
             )
             order_detail.pack(anchor="w", pady=2)
@@ -214,7 +250,7 @@ class PcOrderReceiver:
             info_frame, 
             text=f"시간: {order_time}", 
             font=("Inter", 10), 
-            bg=self.card_bg, 
+            bg=card_bg, 
             fg=self.gray_text
         )
         time_label.pack(anchor="w", pady=(5, 0))

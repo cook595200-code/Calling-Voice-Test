@@ -455,6 +455,9 @@ class MainActivity : AppCompatActivity() {
         binding.tvStatus.text = "호출 완료: 손님 말씀하세요"
         binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.green_success))
         
+        // "사장님" 외침 즉시 메인 PC 화면 팝업을 위해 소켓 송신
+        sendCallToPc()
+
         // 3. TTS: "손님 말씀하세요"
         handler.postDelayed({
             val params = Bundle().apply {
@@ -462,6 +465,44 @@ class MainActivity : AppCompatActivity() {
             }
             tts?.speak("손님 말씀하세요", TextToSpeech.QUEUE_FLUSH, params, "WAKE_UP_GUIDE")
         }, 300)
+    }
+
+    // 사장님 호출 알림 메인 PC 전송 (화면 팝업용)
+    private fun sendCallToPc() {
+        val tableNo = sharedPreferences.getString(KEY_TABLE_NO, "3") ?: "3"
+        val pcIp = sharedPreferences.getString(KEY_PC_IP, "192.168.0.100") ?: "192.168.0.100"
+        val pcPortString = sharedPreferences.getString(KEY_PC_PORT, "8888") ?: "8888"
+        val pcPort = pcPortString.toIntOrNull() ?: 8888
+
+        val jsonObject = JSONObject().apply {
+            put("table", tableNo)
+            put("type", "call")
+            put("item", "📢 사장님 호출!")
+            put("time", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.KOREA).format(Date()))
+        }
+        val jsonString = jsonObject.toString()
+
+        Thread {
+            var socket: Socket? = null
+            var outStream: OutputStream? = null
+            try {
+                socket = Socket()
+                socket.connect(InetSocketAddress(pcIp, pcPort), 2000)
+                outStream = socket.getOutputStream()
+                outStream.write(jsonString.toByteArray(Charsets.UTF_8))
+                outStream.flush()
+                Log.d("CallingVoice", "사장님 호출 알림 PC 송신 완료")
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                try {
+                    outStream?.close()
+                    socket?.close()
+                } catch (ex: Exception) {
+                    ex.printStackTrace()
+                }
+            }
+        }.start()
     }
 
     // 취소 패턴 검사 및 동작 처리
@@ -515,29 +556,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getMentionedMenus(text: String): List<String> {
-        val intentMappings = mapOf(
-            "꼬들살" to listOf("꼬들살 줘", "꼬들 하나", "꼬들살", "덜미살"),
-            "계란찜" to listOf("계란찜 하나", "계란 하나요", "계란찜 줘", "계란찜", "찜 하나"),
-            "삼겹살" to listOf("삼겹살", "삼겹"),
-            "불판교체" to listOf("불판 갈아줘", "불판 바꿔줘", "판 갈아줘", "불판 부탁", "불판 교체"),
-            "콜라" to listOf("제로콜라", "콜라"),
-            "사이다" to listOf("칠성사이다", "칠성 하나", "사이다 하나", "사이다"),
-            "소주" to listOf("소주"),
-            "맥주" to listOf("맥주"),
-            "공기밥" to listOf("공기밥", "공깃밥"),
-            "물" to listOf("물"),
-            "목살" to listOf("목살"),
-            "갈비" to listOf("갈비"),
-            "된장찌개" to listOf("된장찌개"),
-            "김치찌개" to listOf("김치찌개"),
-            "냉면" to listOf("물냉면", "비빔냉면", "냉면")
-        )
         val list = mutableListOf<String>()
-        for ((intent, synonyms) in intentMappings) {
-            for (synonym in synonyms) {
-                if (text.contains(synonym)) {
-                    list.add(intent)
-                    break
+        for ((synonym, menuItem) in MenuDictionary.SORTED_SYNONYMS) {
+            if (text.contains(synonym)) {
+                if (!list.contains(menuItem.standardName)) {
+                    list.add(menuItem.standardName)
                 }
             }
         }
@@ -611,10 +634,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun askForOrderConfirmation() {
-        val orderText = currentOrders.joinToString(", ") { 
-            if (it.item == "불판교체") "불판교체" else "${it.item} ${it.qty}개" 
+    // 발화 및 화면 표시를 위한 맞춤형 텍스트 생성
+    private fun formatOrderForSpeech(orders: List<OrderItem>): String {
+        return orders.joinToString(", ") { order ->
+            val menuItem = MenuDictionary.findByStandardName(order.item)
+            when {
+                menuItem?.isServiceOnly == true -> order.item
+                menuItem?.category == MenuDictionary.ItemCategory.REFILL -> "${order.item} 리필"
+                else -> "${order.item} ${order.qty}개"
+            }
         }
+    }
+
+    private fun askForOrderConfirmation() {
+        val orderText = formatOrderForSpeech(currentOrders)
         val confirmSpeech = "$orderText 맞습니까?"
         currentState = ConversationState.CONFIRMING_ORDER
         
@@ -650,7 +683,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         // 긍정 표현 매칭
-        val positivePatterns = listOf("네", "예", "어", "응", "그래", "추가", "올려", "맞아", "오케이", "오케", "넵")
+        val positivePatterns = listOf("네", "예", "어", "응", "그래", "추가", "올려", "맞아", "오케이", "오케", "넵", "부탁", "줘", "해주세요")
         val negativePatterns = listOf("아니", "아뇨", "아니오", "취소", "틀렸어", "틀림", "놉")
 
         var isPositive = false
@@ -674,12 +707,17 @@ class MainActivity : AppCompatActivity() {
             // 주문 수락 및 전송
             currentState = ConversationState.COMPLETING_ORDER
             
-            val orderText = currentOrders.joinToString(", ") { 
-                if (it.item == "불판교체") "불판교체" else "${it.item} ${it.qty}개" 
-            }
-            
-            val completeSpeech = if (currentOrders.size == 1 && currentOrders.first().item == "불판교체") {
-                "불판교체해 드리겠습니다"
+            val orderText = formatOrderForSpeech(currentOrders)
+            val firstItem = currentOrders.firstOrNull()
+            val firstMenuItem = firstItem?.let { MenuDictionary.findByStandardName(it.item) }
+
+            val completeSpeech = if (currentOrders.size == 1 && firstMenuItem != null) {
+                when {
+                    firstMenuItem.isServiceOnly -> "${firstItem.item} 준비해 드리겠습니다"
+                    firstMenuItem.category == MenuDictionary.ItemCategory.SUPPLIES -> "${firstItem.item} ${firstItem.qty}개 가져다 드리겠습니다"
+                    firstMenuItem.category == MenuDictionary.ItemCategory.REFILL -> "${firstItem.item} 더 가져다 드리겠습니다"
+                    else -> "$orderText 올리겠습니다"
+                }
             } else {
                 "$orderText 올리겠습니다"
             }
@@ -765,42 +803,22 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 2. 하드코딩된 규칙 기반 Intent 추출
-        val intentMappings = mapOf(
-            "꼬들살" to listOf("꼬들살 줘", "꼬들 하나", "꼬들살", "덜미살"),
-            "계란찜" to listOf("계란찜 하나", "계란 하나요", "계란찜 줘", "계란찜", "찜 하나"),
-            "삼겹살" to listOf("삼겹살", "삼겹"),
-            "불판교체" to listOf("불판 갈아줘", "불판 바꿔줘", "판 갈아줘", "불판 부탁", "불판 교체"),
-            "콜라" to listOf("제로콜라", "콜라"),
-            "사이다" to listOf("칠성사이다", "칠성 하나", "사이다 하나", "사이다"),
-            "소주" to listOf("소주"),
-            "맥주" to listOf("맥주"),
-            "공기밥" to listOf("공기밥", "공깃밥"),
-            "물" to listOf("물"),
-            "목살" to listOf("목살"),
-            "갈비" to listOf("갈비"),
-            "된장찌개" to listOf("된장찌개"),
-            "김치찌개" to listOf("김치찌개"),
-            "냉면" to listOf("물냉면", "비빔냉면", "냉면")
-        )
-
-        data class TempMatch(val intent: String, val keyword: String, val index: Int)
+        // 2. MenuDictionary 기반 Intent 및 수량 추출 (200+ 단어 및 동의어 지원)
+        data class TempMatch(val item: MenuDictionary.MenuItem, val keyword: String, val index: Int)
         val matches = mutableListOf<TempMatch>()
 
-        for ((intent, synonyms) in intentMappings) {
-            for (synonym in synonyms) {
-                var index = text.indexOf(synonym)
-                while (index != -1) {
-                    // 키워드가 겹치는 경우 예방
-                    val isDuplicate = matches.any { 
-                        (it.index <= index && index < it.index + it.keyword.length) ||
-                        (index <= it.index && it.index < index + synonym.length)
-                    }
-                    if (!isDuplicate) {
-                        matches.add(TempMatch(intent, synonym, index))
-                    }
-                    index = text.indexOf(synonym, index + 1)
+        for ((synonym, menuItem) in MenuDictionary.SORTED_SYNONYMS) {
+            var index = text.indexOf(synonym)
+            while (index != -1) {
+                // 키워드가 겹치는 경우 예방 (예: "생맥주" 매칭 후 "맥주" 중복 방지)
+                val isDuplicate = matches.any { 
+                    (it.index <= index && index < it.index + it.keyword.length) ||
+                    (index <= it.index && it.index < index + synonym.length)
                 }
+                if (!isDuplicate) {
+                    matches.add(TempMatch(menuItem, synonym, index))
+                }
+                index = text.indexOf(synonym, index + 1)
             }
         }
 
@@ -816,8 +834,8 @@ class MainActivity : AppCompatActivity() {
             val end = if (i + 1 < matches.size) matches[i + 1].index else text.length
             
             val segment = if (start <= end) text.substring(start, end) else ""
-            val qty = if (current.intent == "불판교체") 1 else parseQuantity(segment)
-            orderItems.add(OrderItem(current.intent, qty))
+            val qty = if (current.item.isServiceOnly) 1 else parseQuantity(segment)
+            orderItems.add(OrderItem(current.item.standardName, qty))
         }
 
         return orderItems
