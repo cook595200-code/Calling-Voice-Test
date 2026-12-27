@@ -1,4 +1,4 @@
-﻿package com.experiment.callingvoicetest
+package com.experiment.callingvoicetest
 
 /**
  * [고기처럼 0819] 음성 주문 및 호출 단어 종합 사전 (200+ 단어 및 표현 지원)
@@ -31,12 +31,16 @@ object MenuDictionary {
         MenuItem("삼겹살", ItemCategory.MEAT, listOf("삼겹살", "삼겹", "생삼겹", "숙성삼겹", "바찌")),
         MenuItem("목살", ItemCategory.MEAT, listOf("목살", "생목살", "스테이크목살", "낙바이")),
         MenuItem("꼬들살", ItemCategory.MEAT, listOf("꼬들살", "꼬들", "덜미살", "뒷목살", "꼬들 하나")),
+        MenuItem("양념뽈살", ItemCategory.MEAT, listOf("양념뽈살", "양념 뽈살", "뽈살", "볼살", "양념볼살", "양념 볼살")),
+        MenuItem("관자살", ItemCategory.MEAT, listOf("관자살", "관자", "키조개 관자", "키조개관자", "관자 살")),
         MenuItem("항정살", ItemCategory.MEAT, listOf("항정살", "항정", "천겹살")),
-        MenuItem("갈비", ItemCategory.MEAT, listOf("갈비", "돼지갈비", "양념갈비")),
-        MenuItem("모듬구이", ItemCategory.MEAT, listOf("모듬구이", "고기모듬", "모듬", "모둠", "모듬세트", "세트")),
+        MenuItem("생갈비", ItemCategory.MEAT, listOf("생갈비", "생 갈비", "돼지생갈비", "돼지 생갈비")),
+        MenuItem("양념갈비", ItemCategory.MEAT, listOf("양념갈비", "양념 갈비", "돼지갈비", "돼지 갈비", "갈비")),
+        MenuItem("모듬구이", ItemCategory.MEAT, listOf("모듬구이", "고기모듬", "모듬", "모둠", "모듬세트", "모둠세트", "세트")),
         MenuItem("돼지껍데기", ItemCategory.MEAT, listOf("돼지껍데기", "껍데기", "껍닥")),
         MenuItem("차돌박이", ItemCategory.MEAT, listOf("차돌박이", "차돌")),
         MenuItem("우삼겹", ItemCategory.MEAT, listOf("우삼겹", "업진살")),
+        MenuItem("가브리살", ItemCategory.MEAT, listOf("가브리살", "등겹살")),
 
         // 2. 식사 및 사이드 메뉴 (MEAL)
         MenuItem("계란찜", ItemCategory.MEAL, listOf("계란찜", "계란", "달걀찜", "계란탕", "쯩헙", "찜 하나")),
@@ -52,26 +56,40 @@ object MenuDictionary {
         MenuItem("공기밥", ItemCategory.MEAL, listOf("공기밥", "공깃밥", "밥", "쌀밥", "껌짱", "공기밥 하나")),
         MenuItem("라면", ItemCategory.MEAL, listOf("라면", "해물라면", "신라면")),
         MenuItem("누룽지", ItemCategory.MEAL, listOf("누룽지", "숭늉", "누룽지탕")),
+        MenuItem("소시지", ItemCategory.MEAL, listOf("소시지", "소세지")),
+        MenuItem("구워먹는떡", ItemCategory.MEAL, listOf("구워먹는떡", "구워먹는 떡", "떡사리", "떡 추가", "치즈떡")),
 
-        // 3. 주류 (ALCOHOL)
-        MenuItem("소주", ItemCategory.ALCOHOL, listOf(
-            "소주", "쐬주", "참이슬", "처음처럼", "새로", "진로", "진로이즈백", "진로골드",
-            "새로소주", "이슬이", "처음", "소주 한 병", "소주 하나"
-        )),
-        MenuItem("맥주", ItemCategory.ALCOHOL, listOf(
-            "맥주", "카스", "테라", "켈리", "클라우드", "하이트", "비아", "맥주 한 병", "맥주 하나"
-        )),
+        // 3. 주류 (ALCOHOL) - 브랜드별 개별 인식 지원
+        MenuItem("참이슬", ItemCategory.ALCOHOL, listOf("참이슬", "이슬이")),
+        MenuItem("처음처럼", ItemCategory.ALCOHOL, listOf("처음처럼")),
+        MenuItem("새로", ItemCategory.ALCOHOL, listOf("새로", "새로소주", "새로 소주")),
+        MenuItem("진로", ItemCategory.ALCOHOL, listOf("진로", "진로이즈백", "진로골드")),
+        MenuItem("소주", ItemCategory.ALCOHOL, listOf("소주", "쐬주", "소주 한 병", "소주 하나")),
+        MenuItem("카스", ItemCategory.ALCOHOL, listOf("카스")),
+        MenuItem("테라", ItemCategory.ALCOHOL, listOf("테라")),
+        MenuItem("켈리", ItemCategory.ALCOHOL, listOf("켈리")),
+        MenuItem("클라우드", ItemCategory.ALCOHOL, listOf("클라우드")),
+        MenuItem("맥주", ItemCategory.ALCOHOL, listOf("맥주", "하이트", "비아", "맥주 한 병", "맥주 하나")),
         MenuItem("생맥주", ItemCategory.ALCOHOL, listOf("생맥주", "생맥", "크림생맥", "비아터이", "맥주 오백", "맥주 500")),
-        MenuItem("막걸리", ItemCategory.ALCOHOL, listOf("막걸리", "탁주", "동동주", "장수막걸리", "지평막걸리")),
+        MenuItem("장수막걸리", ItemCategory.ALCOHOL, listOf("장수막걸리", "장수 막걸리")),
+        MenuItem("지평막걸리", ItemCategory.ALCOHOL, listOf("지평막걸리", "지평 막걸리")),
+        MenuItem("막걸리", ItemCategory.ALCOHOL, listOf("막걸리", "탁주", "동동주")),
         MenuItem("청하", ItemCategory.ALCOHOL, listOf("청하", "별빛청하")),
-        MenuItem("하이볼", ItemCategory.ALCOHOL, listOf("하이볼", "산토리")),
+        MenuItem("하이볼", ItemCategory.ALCOHOL, listOf("하이볼", "산토리", "산토리 하이볼")),
 
         // 4. 음료류 (BEVERAGE)
-        MenuItem("콜라", ItemCategory.BEVERAGE, listOf("콜라", "코카콜라", "펩시", "코카", "제로콜라", "코카제로", "펩시제로")),
+        MenuItem("코카콜라", ItemCategory.BEVERAGE, listOf("코카콜라", "일반 콜라", "오리지널 콜라", "코카")),
+        MenuItem("제로콜라", ItemCategory.BEVERAGE, listOf("제로콜라", "제로 콜라", "코카제로", "펩시제로", "제로")),
+        MenuItem("펩시", ItemCategory.BEVERAGE, listOf("펩시", "펩시콜라")),
+        MenuItem("콜라", ItemCategory.BEVERAGE, listOf("콜라")),
         MenuItem("사이다", ItemCategory.BEVERAGE, listOf("사이다", "칠성사이다", "스프라이트", "칠성")),
         MenuItem("환타", ItemCategory.BEVERAGE, listOf("환타", "오렌지환타", "파인환타", "미린다")),
         MenuItem("음료수", ItemCategory.BEVERAGE, listOf("음료수", "음료", "탄산음료", "탄산")),
-        MenuItem("물", ItemCategory.BEVERAGE, listOf("물", "생수", "냉수", "찬물", "얼음물", "따뜻한 물", "물병", "느억")),
+        MenuItem("토닉워터", ItemCategory.BEVERAGE, listOf("토닉워터", "토닉")),
+        MenuItem("시원한 물", ItemCategory.BEVERAGE, listOf("시원한 물", "생수", "냉수", "찬물", "차가운 물")),
+        MenuItem("따뜻한 물", ItemCategory.BEVERAGE, listOf("따뜻한 물", "뜨거운 물", "미지근한 물", "온수")),
+        MenuItem("얼음물", ItemCategory.BEVERAGE, listOf("얼음물", "얼음 물")),
+        MenuItem("물", ItemCategory.BEVERAGE, listOf("물", "물병", "느억")),
 
         // 5. 비품 및 식기 요청 (SUPPLIES) - 고객 호출 핫 키워드! (빨대 등)
         MenuItem("빨대", ItemCategory.SUPPLIES, listOf("빨대", "스트로우", "빨때", "빨대 하나", "빨대 좀")),
@@ -91,6 +109,7 @@ object MenuDictionary {
         MenuItem("집게", ItemCategory.SUPPLIES, listOf("집게", "고기집게", "집게 하나")),
         MenuItem("병따개", ItemCategory.SUPPLIES, listOf("병따개", "오프너", "뚜껑따개", "맥주따개")),
         MenuItem("아기의자", ItemCategory.SUPPLIES, listOf("아기의자", "유아의자", "베이비체어", "어린이의자")),
+        MenuItem("이쑤시개", ItemCategory.SUPPLIES, listOf("이쑤시개", "치실")),
 
         // 6. 반찬 / 채소 / 소스 리필 (REFILL)
         MenuItem("상추", ItemCategory.REFILL, listOf("상추", "상치", "라우쌈", "상추 더", "상추 리필")),
@@ -106,6 +125,8 @@ object MenuDictionary {
         MenuItem("파채", ItemCategory.REFILL, listOf("파채", "파무침", "파절이", "파겉절이", "파채 더")),
         MenuItem("양파절임", ItemCategory.REFILL, listOf("양파절임", "양파소스", "양파장아찌", "양파")),
         MenuItem("쌈무", ItemCategory.REFILL, listOf("쌈무", "무쌈")),
+        MenuItem("멜젓", ItemCategory.REFILL, listOf("멜젓", "멸치젓")),
+        MenuItem("명이나물", ItemCategory.REFILL, listOf("명이나물", "명이")),
         MenuItem("반찬리필", ItemCategory.REFILL, listOf("반찬리필", "반찬 리필", "반찬 더", "반찬 좀", "기본찬", "밑반찬")),
 
         // 7. 불판, 숯불, 테이블 서비스 (SERVICE)
@@ -119,24 +140,26 @@ object MenuDictionary {
         MenuItem("숯불빼기", ItemCategory.SERVICE, listOf(
             "숯불빼기", "숯불 빼줘", "숯불 빼주세요", "숯 빼줘", "불 빼줘", "불 꺼줘"
         ), isServiceOnly = true),
-        MenuItem("불조절", ItemCategory.SERVICE, listOf(
-            "불이 약해요", "불 좀 더 올려주세요", "불 켜주세요", "불 세게", "불 줄여주세요", "불 약하게"
-        ), isServiceOnly = true),
+        MenuItem("불 세게", ItemCategory.SERVICE, listOf("불 세게", "불 올려주세요", "불 좀 키워주세요", "불 켜주세요"), isServiceOnly = true),
+        MenuItem("불 약하게", ItemCategory.SERVICE, listOf("불 약하게", "불 줄여주세요", "불 낮춰주세요"), isServiceOnly = true),
+        MenuItem("불조절", ItemCategory.SERVICE, listOf("불이 약해요", "불 조절"), isServiceOnly = true),
         MenuItem("고기커팅", ItemCategory.SERVICE, listOf(
             "고기 잘라주세요", "고기 잘라줘", "고기 좀 구워줘", "고기 구워주세요"
         ), isServiceOnly = true),
         MenuItem("배기통조절", ItemCategory.SERVICE, listOf(
             "배기통", "배기통 좀 내려주세요", "배기통 위치", "후드 내려줘", "환풍기 내려줘"
         ), isServiceOnly = true),
+        MenuItem("테이블정리", ItemCategory.SERVICE, listOf("테이블 닦아주세요", "상 좀 닦아주세요", "행주 주세요"), isServiceOnly = true),
 
         // 8. 계산, 영수증, 기타 호출 (SERVICE)
+        MenuItem("카드결제", ItemCategory.SERVICE, listOf("카드결제", "카드 결제", "카드로 할게요", "카드로 계산", "카드요"), isServiceOnly = true),
+        MenuItem("현금결제", ItemCategory.SERVICE, listOf("현금결제", "현금 결제", "현금으로 할게요", "현금으로 계산", "현금이요"), isServiceOnly = true),
         MenuItem("계산요청", ItemCategory.SERVICE, listOf(
-            "계산요청", "계산", "계산이요", "계산할게요", "계산 도와주세요", "계산 준비", "카드 결제",
-            "현금 결제", "얼마예요", "띵띠엔"
+            "계산요청", "계산", "계산이요", "계산할게요", "계산 도와주세요", "계산 준비", "얼마예요", "띵띠엔"
         ), isServiceOnly = true),
         MenuItem("영수증", ItemCategory.SERVICE, listOf("영수증", "영수증 달래요", "영수증 주세요", "매출전표"), isServiceOnly = true),
         MenuItem("포장요청", ItemCategory.SERVICE, listOf("포장요청", "포장", "포장해줘", "포장 준비", "남은 거 포장"), isServiceOnly = true),
-        MenuItem("직원호출", ItemCategory.SERVICE, listOf("직원호출", "사장님", "여기요", "저기요", "이모님", "도와주세요"), isServiceOnly = true)
+        MenuItem("직원호출", ItemCategory.SERVICE, listOf("직원호출", "직원 불러줘", "직원 불러주세요", "도와주세요"), isServiceOnly = true)
     )
 
     /**

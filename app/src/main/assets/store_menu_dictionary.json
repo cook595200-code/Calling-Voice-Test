@@ -1,0 +1,329 @@
+{
+  "storeName": "고기처럼 0819",
+  "dictionaryVersion": "0.2-fix-loop",
+  "wakeWords": ["사장님", "사장", "사잔", "사정"],
+  "wakeUpReply": "예, 말씀하세요",
+  "items": [
+    {
+      "standardName": "꼬들살",
+      "category": "MEAT",
+      "unit": "인분",
+      "isServiceOnly": false,
+      "synonyms": ["꼬들살", "꼬들", "덜미살", "뒷목살", "고들살", "꼬들쌀", "꼬들 살", "고들쌀"]
+    },
+    {
+      "standardName": "양념뽈살",
+      "category": "MEAT",
+      "unit": "인분",
+      "isServiceOnly": false,
+      "synonyms": ["양념뽈살", "양념 뽈살", "뽈살", "볼살", "양념볼살", "양념 볼살", "양념뽈쌀", "뻘살", "볼쌀", "뿔살"]
+    },
+    {
+      "standardName": "관자살",
+      "category": "MEAT",
+      "unit": "인분",
+      "isServiceOnly": false,
+      "synonyms": ["관자살", "관자", "키조개 관자", "키조개관자", "관자 살", "관자쌀", "관짜살", "관짜"]
+    },
+    {
+      "standardName": "항정살",
+      "category": "MEAT",
+      "unit": "인분",
+      "isServiceOnly": false,
+      "synonyms": ["항정살", "항정", "천겹살", "항정쌀", "한정살", "항정상"]
+    },
+    {
+      "standardName": "삼겹살",
+      "category": "MEAT",
+      "unit": "인분",
+      "isServiceOnly": false,
+      "synonyms": ["삼겹살", "삼겹", "생삼겹", "숙성삼겹", "바찌", "삼겹쌀", "삼겯살"]
+    },
+    {
+      "standardName": "목살",
+      "category": "MEAT",
+      "unit": "인분",
+      "isServiceOnly": false,
+      "synonyms": ["목살", "생목살", "스테이크목살", "낙바이", "목쌀", "목 살"]
+    },
+    {
+      "standardName": "생갈비",
+      "category": "MEAT",
+      "unit": "인분",
+      "isServiceOnly": false,
+      "synonyms": ["생갈비", "생 갈비", "돼지생갈비", "돼지 생갈비", "생갈삐"]
+    },
+    {
+      "standardName": "양념갈비",
+      "category": "MEAT",
+      "unit": "인분",
+      "isServiceOnly": false,
+      "synonyms": ["양념갈비", "양념 갈비", "돼지갈비", "돼지 갈비", "갈비", "양념갈삐", "갈삐"]
+    },
+    {
+      "standardName": "모둠",
+      "category": "MEAT",
+      "unit": "세트",
+      "isServiceOnly": false,
+      "synonyms": ["모둠", "모듬", "모둠구이", "모듬구이", "고기모둠", "고기모듬", "모둠세트", "모듬세트", "모덤", "모돔"]
+    },
+    {
+      "standardName": "돼지껍데기",
+      "category": "MEAT",
+      "unit": "인분",
+      "isServiceOnly": false,
+      "synonyms": ["돼지껍데기", "껍데기", "껍닥"]
+    },
+    {
+      "standardName": "차돌박이",
+      "category": "MEAT",
+      "unit": "인분",
+      "isServiceOnly": false,
+      "synonyms": ["차돌박이", "차돌"]
+    },
+    {
+      "standardName": "우삼겹",
+      "category": "MEAT",
+      "unit": "인분",
+      "isServiceOnly": false,
+      "synonyms": ["우삼겹", "업진살"]
+    },
+    {
+      "standardName": "가브리살",
+      "category": "MEAT",
+      "unit": "인분",
+      "isServiceOnly": false,
+      "synonyms": ["가브리살", "등겹살"]
+    },
+    {
+      "standardName": "된장국",
+      "category": "MEAL",
+      "unit": "개",
+      "isServiceOnly": false,
+      "synonyms": ["된장국", "된장찌개", "된장찌게", "된장꾹", "된찌", "된장", "깐뜨엉"]
+    },
+    {
+      "standardName": "계란찜",
+      "category": "MEAL",
+      "unit": "개",
+      "isServiceOnly": false,
+      "synonyms": ["계란찜", "달걀찜", "계란탕", "계란"]
+    },
+    {
+      "standardName": "김치찌개",
+      "category": "MEAL",
+      "unit": "개",
+      "isServiceOnly": false,
+      "synonyms": ["김치찌개", "김찌"]
+    },
+    {
+      "standardName": "물냉면",
+      "category": "MEAL",
+      "unit": "그릇",
+      "isServiceOnly": false,
+      "synonyms": ["물냉면", "물냉"]
+    },
+    {
+      "standardName": "비빔냉면",
+      "category": "MEAL",
+      "unit": "그릇",
+      "isServiceOnly": false,
+      "synonyms": ["비빔냉면", "비냉"]
+    },
+    {
+      "standardName": "공기밥",
+      "category": "MEAL",
+      "unit": "개",
+      "isServiceOnly": false,
+      "synonyms": ["공기밥", "공깃밥", "쌀밥", "밥 하나", "밥 두 개", "밥 추가"]
+    },
+    {
+      "standardName": "열무국수",
+      "category": "MEAL",
+      "unit": "그릇",
+      "isServiceOnly": false,
+      "synonyms": ["열무국수", "열무냉면"]
+    },
+    {
+      "standardName": "볶음밥",
+      "category": "MEAL",
+      "unit": "개",
+      "isServiceOnly": false,
+      "synonyms": ["볶음밥", "밥 볶아줘"]
+    },
+    {
+      "standardName": "참이슬",
+      "category": "ALCOHOL",
+      "unit": "병",
+      "isServiceOnly": false,
+      "synonyms": ["참이슬", "이슬이"]
+    },
+    {
+      "standardName": "처음처럼",
+      "category": "ALCOHOL",
+      "unit": "병",
+      "isServiceOnly": false,
+      "synonyms": ["처음처럼"]
+    },
+    {
+      "standardName": "새로",
+      "category": "ALCOHOL",
+      "unit": "병",
+      "isServiceOnly": false,
+      "synonyms": ["새로", "새로소주", "새로 소주"]
+    },
+    {
+      "standardName": "진로",
+      "category": "ALCOHOL",
+      "unit": "병",
+      "isServiceOnly": false,
+      "synonyms": ["진로", "진로이즈백", "진로골드"]
+    },
+    {
+      "standardName": "소주",
+      "category": "ALCOHOL",
+      "unit": "병",
+      "isServiceOnly": false,
+      "synonyms": ["소주", "쐬주", "소쥬", "소쭈"]
+    },
+    {
+      "standardName": "카스",
+      "category": "ALCOHOL",
+      "unit": "병",
+      "isServiceOnly": false,
+      "synonyms": ["카스"]
+    },
+    {
+      "standardName": "테라",
+      "category": "ALCOHOL",
+      "unit": "병",
+      "isServiceOnly": false,
+      "synonyms": ["테라"]
+    },
+    {
+      "standardName": "켈리",
+      "category": "ALCOHOL",
+      "unit": "병",
+      "isServiceOnly": false,
+      "synonyms": ["켈리"]
+    },
+    {
+      "standardName": "생맥주",
+      "category": "ALCOHOL",
+      "unit": "잔",
+      "isServiceOnly": false,
+      "synonyms": ["생맥주", "생맥", "맥주 오백", "맥주 500"]
+    },
+    {
+      "standardName": "맥주",
+      "category": "ALCOHOL",
+      "unit": "병",
+      "isServiceOnly": false,
+      "synonyms": ["맥주", "맥쥬", "맥쭈", "하이트", "클라우드"]
+    },
+    {
+      "standardName": "콜라",
+      "category": "BEVERAGE",
+      "unit": "캔",
+      "isServiceOnly": false,
+      "synonyms": ["코카콜라", "제로콜라", "콜라", "펩시"]
+    },
+    {
+      "standardName": "사이다",
+      "category": "BEVERAGE",
+      "unit": "캔",
+      "isServiceOnly": false,
+      "synonyms": ["사이다", "칠성사이다", "스프라이트"]
+    },
+    {
+      "standardName": "불판 교체",
+      "category": "SERVICE",
+      "unit": "",
+      "isServiceOnly": true,
+      "synonyms": [
+        "불판 교체",
+        "불판교체",
+        "불판 갈아줘",
+        "불판 바꿔줘",
+        "불판 가라줘",
+        "불판 바까줘",
+        "불판 갈아주세요",
+        "불판 바꿔주세요",
+        "판 갈아줘",
+        "판 갈아주세요",
+        "판 교체",
+        "불판"
+      ]
+    },
+    {
+      "standardName": "숯불추가",
+      "category": "SERVICE",
+      "unit": "",
+      "isServiceOnly": true,
+      "synonyms": ["숯불추가", "숯불 올려줘", "숯불 올려주세요", "숯 추가", "숯 넣어줘"]
+    },
+    {
+      "standardName": "상추",
+      "category": "REFILL",
+      "unit": "번",
+      "isServiceOnly": false,
+      "synonyms": ["상추", "상치", "상추 리필", "상추 더"]
+    },
+    {
+      "standardName": "깻잎",
+      "category": "REFILL",
+      "unit": "번",
+      "isServiceOnly": false,
+      "synonyms": ["깻잎", "깨잎", "깻잎 리필"]
+    },
+    {
+      "standardName": "마늘",
+      "category": "REFILL",
+      "unit": "번",
+      "isServiceOnly": false,
+      "synonyms": ["마늘", "마늘 더", "마늘 리필"]
+    },
+    {
+      "standardName": "쌈장",
+      "category": "REFILL",
+      "unit": "번",
+      "isServiceOnly": false,
+      "synonyms": ["쌈장", "양념장", "쌈장 리필"]
+    },
+    {
+      "standardName": "앞치마",
+      "category": "SUPPLIES",
+      "unit": "개",
+      "isServiceOnly": false,
+      "synonyms": ["앞치마", "일회용 앞치마"]
+    },
+    {
+      "standardName": "물티슈",
+      "category": "SUPPLIES",
+      "unit": "개",
+      "isServiceOnly": false,
+      "synonyms": ["물티슈", "물수건", "물티수", "물티쉬", "물티스", "손수건"]
+    },
+    {
+      "standardName": "앞접시",
+      "category": "SUPPLIES",
+      "unit": "개",
+      "isServiceOnly": false,
+      "synonyms": ["앞접시", "작은접시", "접시"]
+    },
+    {
+      "standardName": "가위",
+      "category": "SUPPLIES",
+      "unit": "개",
+      "isServiceOnly": false,
+      "synonyms": ["가위", "고기가위"]
+    },
+    {
+      "standardName": "집게",
+      "category": "SUPPLIES",
+      "unit": "개",
+      "isServiceOnly": false,
+      "synonyms": ["집게", "고기집게"]
+    }
+  ]
+}

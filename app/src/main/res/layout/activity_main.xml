@@ -54,6 +54,22 @@
             android:layout_height="match_parent"
             android:layout_weight="1" />
 
+        <!-- 로컬 음성 응대 사전 버튼 -->
+        <Button
+            android:id="@+id/btnVoiceScripts"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:backgroundTint="#1E88E5"
+            android:textColor="@color/white"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:text="음성 응대 사전 (110+)"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="12dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp" />
+
         <!-- 기록 확인 버튼 -->
         <Button
             android:id="@+id/btnViewHistory"
@@ -126,5 +142,17 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         tools:text="계란찜 하나" />
+
+    <!-- 우측 하단 현재 빌드 버전 표시 (구버전 캐시/설치 구분용) -->
+    <TextView
+        android:id="@+id/tvBuildVersion"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="v0.2-fix-loop"
+        android:textColor="#9E9E9E"
+        android:textSize="13sp"
+        android:padding="10dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

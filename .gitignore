@@ -1,0 +1,46 @@
+# Secrets & Environment
+.env
+.env.*
+*.env
+secrets.properties
+local.properties
+google-services.json
+*.jks
+*.keystore
+*api_key*
+
+# Audio recordings & Local Voice Logs (privacy / large files)
+*.wav
+*.pcm
+*.m4a
+*.mp3
+voice_logs/
+*.jsonl
+*.db
+*.db-journal
+
+# Android / Gradle Build Artifacts
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+
+# IDE & OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/

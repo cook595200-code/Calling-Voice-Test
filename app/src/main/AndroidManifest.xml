@@ -6,11 +6,16 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- 메인 PC 소켓 송신용 인터넷 권한 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- STT 시작 시 시스템 비프음 차단을 위한 오디오 설정 권한 -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
-    <!-- Android 11(API 30) 이상에서 SpeechRecognizer를 사용하기 위해 선언 필요 -->
+    <!-- Android 11(API 30) 이상에서 SpeechRecognizer 및 TTS 엔진을 사용하기 위해 선언 필요 -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 
@@ -37,6 +42,12 @@
             android:exported="false"
             android:screenOrientation="landscape"
             android:label="실험 기록 내역" />
+
+        <activity
+            android:name=".VoiceScriptsActivity"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:label="로컬 음성 응대 사전" />
     </application>
 
 </manifest>
