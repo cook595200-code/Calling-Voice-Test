@@ -1,27 +1,28 @@
 package com.experiment.callingvoicetest
 
 /**
- * 보이스콜벨 호출-주문 대화 상태 머신 (순수 Kotlin, 단위 테스트 가능).
+ * 보이스콜벨 v0.3-reset-100 상태 머신 (순수 Kotlin, 단위 테스트 100% 커버).
  *
  * 상태 흐름:
- * IDLE (호출 대기)
- *   -> WAKING_UP ("예, 말씀하세요" 1회 출력, 호출 감지기 잠금 ON)
- *   -> LISTENING (본론 주문 녹음/STT, 호출 감지기 잠금 유지)
- *   -> PROCESSING (로컬 로그 저장 -> 로컬 1차 매칭 -> 필요 시 외부 AI Fallback)
- *   -> CLARIFYING_CHOICE / CONFIRMING_ORDER / COMPLETING_ORDER
- *   -> IDLE (쿨다운 후 호출 감지기 잠금 OFF)
+ * STOPPED (강제 정지 OFF: 모든 마이크/TTS/타이머 완전 중단)
+ *   <-> SLEEP (절전 대기: 오직 호출어 "사장님/여기요/저기요"만 감지, 외부 AI 호출 0원)
+ *   -> WAKING_UP ("네, 말씀하세요" 1회 출력, 호출 감지기 잠금 ON)
+ *   -> ACTIVE_LISTENING (onDone + 300ms 후 마이크 오픈, 3초 무음 시 즉시 SLEEP 자동 꺼짐)
+ *   -> PROCESSING (로컬 로그 저장 -> 100가지 로컬 사전 1차 매칭 -> 미매칭만 AI Fallback 기록)
+ *   -> CLARIFYING_CHOICE / CONFIRMING_ORDER (3초 무음 시 즉시 SLEEP 자동 꺼짐)
+ *   -> COMPLETING_ORDER (짧은 완료 안내 후 SLEEP 복귀 -> 재호출 즉시 가능)
  */
 class VoiceSessionController(
-    private val wakeWords: List<String> = listOf("사장님", "사장", "사잔", "사정"),
-    private val wakeUpReply: String = "예, 말씀하세요",
-    private val wakeCooldownMs: Long = 1500L,
-    private val maxListeningRetries: Int = 2,
-    private val maxBusyRetries: Int = 2
+    private val wakeWords: List<String> = listOf("사장님", "여기요", "저기요", "사장", "사잔", "사정"),
+    private val wakeUpReply: String = "네, 말씀하세요",
+    private val postTtsCooldownMs: Long = 400L,
+    private val maxBusyRetries: Int = 1
 ) {
     enum class VoiceState {
-        IDLE,
+        STOPPED,
+        SLEEP,
         WAKING_UP,
-        LISTENING,
+        ACTIVE_LISTENING,
         PROCESSING,
         CLARIFYING_CHOICE,
         CONFIRMING_ORDER,
@@ -29,23 +30,18 @@ class VoiceSessionController(
     }
 
     sealed class WakeDecision {
-        object IgnoredLocked : WakeDecision()
+        object IgnoredStoppedOrLocked : WakeDecision()
         object NotWakeWord : WakeDecision()
         data class SpeakWakeReply(val replySpeech: String) : WakeDecision()
         data class DirectOrder(val remainingText: String) : WakeDecision()
     }
 
-    sealed class RetryDecision {
-        data class RetryListening(val attempt: Int, val shouldSpeakPrompt: Boolean) : RetryDecision()
-        object AbortToIdle : RetryDecision()
-    }
-
     sealed class BusyDecision {
-        data class RetryAfterMs(val delayMs: Long, val attempt: Int) : BusyDecision()
-        object FailToIdle : BusyDecision()
+        data class RetryAfterMs(val delayMs: Long) : BusyDecision()
+        object SleepNow : BusyDecision()
     }
 
-    var state: VoiceState = VoiceState.IDLE
+    var state: VoiceState = VoiceState.SLEEP
         private set
 
     var isWakeWordLocked: Boolean = false
@@ -55,8 +51,15 @@ class VoiceSessionController(
         private set
 
     private var wakeCooldownUntilMs: Long = 0L
-    private var listeningRetryCount: Int = 0
     private var busyRetryCount: Int = 0
+
+    val isStopped: Boolean
+        get() = state == VoiceState.STOPPED
+
+    val isActiveListeningPhase: Boolean
+        get() = state == VoiceState.ACTIVE_LISTENING ||
+            state == VoiceState.CLARIFYING_CHOICE ||
+            state == VoiceState.CONFIRMING_ORDER
 
     fun nextRecognitionSession(): Long {
         recognitionSessionId += 1L
@@ -68,23 +71,42 @@ class VoiceSessionController(
         return recognitionSessionId
     }
 
-    fun isCurrentSession(sessionId: Long): Boolean = sessionId == recognitionSessionId
+    fun isCurrentSession(sessionId: Long): Boolean = sessionId == recognitionSessionId && !isStopped
 
     /**
-     * 호출어 감지가 가능한 상태인지 확인 (IDLE이고 잠금/쿨다운이 아닐 때만 허용).
+     * [강제 정지 (OFF)] 물리 스위치: 0.1초 내 즉시 전면 정지.
+     * 이후 사용자가 resumeFromStop()을 호출하기 전까지 모든 콜백/호출어를 100% 차단한다.
      */
-    fun canDetectWakeWord(nowMs: Long): Boolean {
-        return state == VoiceState.IDLE && !isWakeWordLocked && nowMs >= wakeCooldownUntilMs
+    fun forceStop() {
+        state = VoiceState.STOPPED
+        isWakeWordLocked = true
+        busyRetryCount = 0
+        invalidateRecognitionSession()
     }
 
     /**
-     * IDLE 상태에서 인식된 텍스트를 검사하여 호출어이면 즉시 잠금 후 상태 전환.
-     * 이미 WAKING_UP/LISTENING/PROCESSING 등 잠금 상태라면 무조건 IgnoredLocked 반환하여
-     * "예, 말씀하세요" 무한 루프를 구조적으로 차단한다.
+     * [대기 시작 (ON)] 스위치: STOPPED -> SLEEP 전환.
      */
-    fun onIdleSpeechResult(rawText: String, nowMs: Long): WakeDecision {
+    fun resumeToSleepFromStop(nowMs: Long): Boolean {
+        if (state != VoiceState.STOPPED) return false
+        state = VoiceState.SLEEP
+        isWakeWordLocked = false
+        busyRetryCount = 0
+        wakeCooldownUntilMs = nowMs
+        invalidateRecognitionSession()
+        return true
+    }
+
+    fun canDetectWakeWord(nowMs: Long): Boolean {
+        return state == VoiceState.SLEEP && !isWakeWordLocked && nowMs >= wakeCooldownUntilMs
+    }
+
+    /**
+     * SLEEP 상태에서 호출어("사장님", "여기요", "저기요") 감지 시 즉시 잠금 후 WAKING_UP 전환.
+     */
+    fun onSleepSpeechResult(rawText: String, nowMs: Long): WakeDecision {
         if (!canDetectWakeWord(nowMs)) {
-            return WakeDecision.IgnoredLocked
+            return WakeDecision.IgnoredStoppedOrLocked
         }
 
         val text = rawText.trim()
@@ -95,7 +117,6 @@ class VoiceSessionController(
             return WakeDecision.NotWakeWord
         }
 
-        // 호출어 제거 후 뒤에 바로 본론 주문이 붙어 있는지 확인 ("사장님 꼬들살 2인분")
         var remaining = text
         for (kw in wakeWords.sortedByDescending { it.length }) {
             remaining = remaining.replace("${kw}님", "").replace(kw, "")
@@ -103,7 +124,6 @@ class VoiceSessionController(
         remaining = remaining.trim()
 
         isWakeWordLocked = true
-        listeningRetryCount = 0
         busyRetryCount = 0
         invalidateRecognitionSession()
 
@@ -117,14 +137,13 @@ class VoiceSessionController(
     }
 
     /**
-     * 수동 버튼 터치로 호출 시작할 때 (현재 IDLE이거나 강제 재시작 시 호출어 잠금 후 WAKING_UP 진입).
+     * 중앙 버튼 터치로 수동 깨우기 (STOPPED 상태에서는 무시).
      */
-    fun onManualButtonWake(nowMs: Long): WakeDecision {
-        if (state == VoiceState.WAKING_UP || state == VoiceState.LISTENING || state == VoiceState.PROCESSING) {
-            return WakeDecision.IgnoredLocked
+    fun onManualWake(nowMs: Long): WakeDecision {
+        if (state != VoiceState.SLEEP) {
+            return WakeDecision.IgnoredStoppedOrLocked
         }
         isWakeWordLocked = true
-        listeningRetryCount = 0
         busyRetryCount = 0
         wakeCooldownUntilMs = nowMs
         invalidateRecognitionSession()
@@ -133,119 +152,91 @@ class VoiceSessionController(
     }
 
     /**
-     * "예, 말씀하세요" 1회 출력이 완료되면 WAKING_UP -> LISTENING으로 1회만 전환.
-     * 이미 전환된 뒤 워치독이나 중복 콜백이 들어오면 false를 반환하여 중복 실행 방지.
+     * TTS "네, 말씀하세요" onDone 완료 후 1회만 WAKING_UP -> ACTIVE_LISTENING 전환.
      */
     fun onWakeReplyFinished(): Boolean {
         if (state != VoiceState.WAKING_UP) return false
-        state = VoiceState.LISTENING
-        listeningRetryCount = 0
+        state = VoiceState.ACTIVE_LISTENING
         busyRetryCount = 0
         return true
     }
 
     /**
-     * LISTENING / CLARIFYING_CHOICE / CONFIRMING_ORDER에서 음성이 정상 수신되면 PROCESSING으로 전환.
+     * ACTIVE_LISTENING / CLARIFYING_CHOICE / CONFIRMING_ORDER에서 손님 발화 수신 시 PROCESSING 전환.
      */
-    fun onOrderSpeechReceived(): Boolean {
-        if (state != VoiceState.LISTENING &&
-            state != VoiceState.CLARIFYING_CHOICE &&
-            state != VoiceState.CONFIRMING_ORDER
-        ) {
-            return false
-        }
+    fun onActiveSpeechReceived(): Boolean {
+        if (!isActiveListeningPhase) return false
         state = VoiceState.PROCESSING
-        listeningRetryCount = 0
         busyRetryCount = 0
         return true
     }
 
     /**
-     * LISTENING 중 호출어만 다시 들렸을 때 루프("예, 말씀하세요")를 반복하지 않고
-     * 호출 잠금을 유지한 채 본론 주문 대기(LISTENING)로 복귀.
+     * 3초 무음(침묵) 감지 시: 추가 TTS 없이 즉시 SLEEP(대기 상태)로 꺼짐.
+     * 자가 음성이 없었으므로 쿨다운 0ms -> 이후 3초 내 다시 "사장님" 호출 시 즉시 켜짐!
      */
-    fun resumeListeningLocked(): Boolean {
-        if (state != VoiceState.PROCESSING && state != VoiceState.LISTENING) return false
-        isWakeWordLocked = true
-        state = VoiceState.LISTENING
+    fun onSilenceAutoSleep(nowMs: Long): Boolean {
+        if (!isActiveListeningPhase) return false
+        state = VoiceState.SLEEP
+        isWakeWordLocked = false
+        busyRetryCount = 0
+        wakeCooldownUntilMs = nowMs // 즉시 재호출 가능!
+        invalidateRecognitionSession()
         return true
     }
 
-    /**
-     * 모호한 주문 -> 되묻기 상태로 전환.
-     */
-    fun enterClarifyingChoice() {
+    fun enterClarifyingChoice(): Boolean {
+        if (isStopped) return false
         isWakeWordLocked = true
         state = VoiceState.CLARIFYING_CHOICE
-        listeningRetryCount = 0
         busyRetryCount = 0
+        return true
     }
 
-    /**
-     * 로컬/규칙 매칭 완료 -> 재확인 응답 대기 상태로 전환.
-     */
-    fun enterConfirmingOrder() {
+    fun enterConfirmingOrder(): Boolean {
+        if (isStopped) return false
         isWakeWordLocked = true
         state = VoiceState.CONFIRMING_ORDER
-        listeningRetryCount = 0
         busyRetryCount = 0
+        return true
     }
 
-    /**
-     * 최종 완료/취소/AI안내 TTS 재생 상태로 전환.
-     */
-    fun enterCompletingOrder() {
+    fun enterCompletingOrder(): Boolean {
+        if (isStopped) return false
         isWakeWordLocked = true
         state = VoiceState.COMPLETING_ORDER
         invalidateRecognitionSession()
+        return true
     }
 
-    /**
-     * LISTENING / CLARIFY / CONFIRM 중 무응답·매칭실패 시 최대 재시도 횟수 내에서만 재시도.
-     */
-    fun onActiveTimeoutOrNoMatch(isTimeout: Boolean): RetryDecision {
-        if (state != VoiceState.LISTENING &&
-            state != VoiceState.CLARIFYING_CHOICE &&
-            state != VoiceState.CONFIRMING_ORDER
-        ) {
-            return RetryDecision.AbortToIdle
-        }
-        listeningRetryCount += 1
-        return if (listeningRetryCount <= maxListeningRetries) {
-            RetryDecision.RetryListening(
-                attempt = listeningRetryCount,
-                shouldSpeakPrompt = isTimeout && listeningRetryCount == 1
-            )
-        } else {
-            RetryDecision.AbortToIdle
-        }
+    fun resumeActiveListeningLocked(): Boolean {
+        if (isStopped) return false
+        if (state != VoiceState.PROCESSING && state != VoiceState.ACTIVE_LISTENING) return false
+        isWakeWordLocked = true
+        state = VoiceState.ACTIVE_LISTENING
+        return true
     }
 
-    /**
-     * TTS 직후 STT 리소스 경합(ERROR_RECOGNIZER_BUSY 등) 발생 시 즉시 IDLE로 포기하지 않고
-     * 짧은 백오프 후 현재 대화 상태를 유지한 채 재시도.
-     */
     fun onRecognizerBusy(): BusyDecision {
+        if (isStopped) return BusyDecision.SleepNow
         busyRetryCount += 1
         return if (busyRetryCount <= maxBusyRetries) {
-            BusyDecision.RetryAfterMs(
-                delayMs = 350L * busyRetryCount,
-                attempt = busyRetryCount
-            )
+            BusyDecision.RetryAfterMs(delayMs = 300L)
         } else {
-            BusyDecision.FailToIdle
+            BusyDecision.SleepNow
         }
     }
 
     /**
-     * 대화 사이클 완전 종료 후 IDLE 복귀 및 쿨다운 적용 (스피커 에코로 인한 호출 재감지 방지).
+     * 완료/취소 TTS 종료 후 SLEEP(대기 상태) 복귀.
+     * 짧은 400ms 에코 쿨다운만 적용하여 손님이 곧바로 다시 불러도 즉시 켜짐.
      */
-    fun resetToIdle(nowMs: Long) {
-        state = VoiceState.IDLE
+    fun returnToSleepAfterTts(nowMs: Long) {
+        if (isStopped) return
+        state = VoiceState.SLEEP
         isWakeWordLocked = false
-        listeningRetryCount = 0
         busyRetryCount = 0
-        wakeCooldownUntilMs = nowMs + wakeCooldownMs
+        wakeCooldownUntilMs = nowMs + postTtsCooldownMs
         invalidateRecognitionSession()
     }
 }

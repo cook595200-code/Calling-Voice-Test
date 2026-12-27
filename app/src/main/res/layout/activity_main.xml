@@ -2,33 +2,35 @@
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/black"
+    android:background="#050505"
     tools:context=".MainActivity">
 
-    <!-- 상단 바 영역 (설정 및 기록 확인) -->
+    <!-- 상단 바 영역 (테이블 번호, 최우선 강제 정지 스위치, 사전/기록 버튼) -->
     <LinearLayout
         android:id="@+id/topBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="20dp"
-        app:layout_constraintTop_toTopOf="parent"
+        android:padding="18dp"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        app:layout_constraintTop_toTopOf="parent">
 
         <!-- 테이블 번호 표시 및 수정 영역 -->
         <LinearLayout
             android:id="@+id/btnConfigTable"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
             android:background="@drawable/table_tag_bg"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="10dp"
             android:clickable="true"
-            android:focusable="true">
+            android:focusable="true"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="10dp">
 
             <TextView
                 android:id="@+id/tvTableLabel"
@@ -36,16 +38,16 @@
                 android:layout_height="wrap_content"
                 android:text="테이블 번호 : "
                 android:textColor="@color/light_gray"
-                android:textSize="20sp"
+                android:textSize="19sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvTableNumber"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="1번"
+                android:text="3번"
                 android:textColor="@color/yellow_text"
-                android:textSize="24sp"
+                android:textSize="22sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -54,21 +56,37 @@
             android:layout_height="match_parent"
             android:layout_weight="1" />
 
+        <!-- 최우선 물리 스위치: 0.1초 즉시 강제 정지(OFF) / 대기 시작(ON) -->
+        <Button
+            android:id="@+id/btnForceStop"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:backgroundTint="#D32F2F"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingHorizontal="24dp"
+            android:paddingVertical="14dp"
+            android:text="🛑 강제 정지 (OFF)"
+            android:textColor="@color/white"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
         <!-- 로컬 음성 응대 사전 버튼 -->
         <Button
             android:id="@+id/btnVoiceScripts"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="12dp"
+            android:layout_marginEnd="10dp"
             android:backgroundTint="#1E88E5"
-            android:textColor="@color/white"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:text="음성 응대 사전 (110+)"
-            android:paddingHorizontal="20dp"
-            android:paddingVertical="12dp"
             android:insetTop="0dp"
-            android:insetBottom="0dp" />
+            android:insetBottom="0dp"
+            android:paddingHorizontal="18dp"
+            android:paddingVertical="12dp"
+            android:text="로컬 사전 (100+)"
+            android:textColor="@color/white"
+            android:textSize="17sp"
+            android:textStyle="bold" />
 
         <!-- 기록 확인 버튼 -->
         <Button
@@ -76,82 +94,85 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:backgroundTint="@color/dark_gray"
-            android:textColor="@color/white"
-            android:textSize="18sp"
-            android:text="실험 기록 보기 (SQLite)"
-            android:paddingHorizontal="20dp"
-            android:paddingVertical="12dp"
             android:insetTop="0dp"
-            android:insetBottom="0dp" />
+            android:insetBottom="0dp"
+            android:paddingHorizontal="18dp"
+            android:paddingVertical="12dp"
+            android:text="기록 보기"
+            android:textColor="@color/white"
+            android:textSize="17sp" />
     </LinearLayout>
 
-    <!-- 중앙 거대 빨간 원형 버튼 (상시 대기 표시 링) -->
+    <!-- 중앙 원형 호출/상태 표시 버튼 -->
     <androidx.appcompat.widget.AppCompatButton
         android:id="@+id/btnCallVoice"
-        android:layout_width="380dp"
-        android:layout_height="380dp"
+        android:layout_width="350dp"
+        android:layout_height="350dp"
         android:background="@drawable/circle_red_button"
         android:clickable="true"
         android:focusable="true"
         android:gravity="center"
-        android:lineSpacingExtra="12dp"
-        android:padding="30dp"
-        android:text="사장님 대기 중\n\n🎤 언제든 불러주세요"
+        android:lineSpacingExtra="10dp"
+        android:padding="28dp"
+        android:text="절전 대기 중 (SLEEP)\n\n🎤 '사장님'을 불러주세요"
         android:textColor="@color/white"
-        android:textSize="32sp"
+        android:textSize="28sp"
         android:textStyle="bold"
         app:layout_constraintBottom_toTopOf="@+id/guidelineBottom"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/topBar" />
 
-    <!-- 하단 가이드라인 (인식 결과 공간 분할용) -->
+    <!-- 하단 가이드라인 -->
     <androidx.constraintlayout.widget.Guideline
         android:id="@+id/guidelineBottom"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        app:layout_constraintGuide_percent="0.75" />
+        app:layout_constraintGuide_percent="0.74" />
 
-    <!-- 안내 메시지 또는 인식 중인 글씨 -->
+    <!-- 안내 메시지 또는 현재 상태 -->
     <TextView
         android:id="@+id/tvStatus"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="상시 대기 중: '사장님'을 불러보세요."
+        android:layout_marginTop="16dp"
+        android:gravity="center"
+        android:paddingHorizontal="20dp"
+        android:text="절전 대기 중: '사장님', '여기요', '저기요'로 호출해 주세요."
         android:textColor="@color/light_gray"
-        android:textSize="24sp"
+        android:textSize="22sp"
         android:textStyle="bold"
-        android:layout_marginTop="20dp"
-        app:layout_constraintTop_toBottomOf="@+id/btnCallVoice"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/btnCallVoice" />
 
-    <!-- 최종 인식 결과 텍스트 (어르신용으로 아주 크게) -->
+    <!-- 최종 인식 결과 텍스트 -->
     <TextView
         android:id="@+id/tvResult"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center"
         android:text=""
         android:textColor="@color/yellow_text"
-        android:textSize="50sp"
+        android:textSize="44sp"
         android:textStyle="bold"
-        android:gravity="center"
-        android:layout_marginTop="16dp"
-        app:layout_constraintTop_toBottomOf="@+id/tvStatus"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        tools:text="계란찜 하나" />
+        app:layout_constraintTop_toBottomOf="@+id/tvStatus"
+        tools:text="꼬들살 2인분" />
 
-    <!-- 우측 하단 현재 빌드 버전 표시 (구버전 캐시/설치 구분용) -->
+    <!-- 우측 하단 현재 빌드 버전 표시 (구버전 구분용) -->
     <TextView
         android:id="@+id/tvBuildVersion"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="v0.2-fix-loop"
+        android:padding="12dp"
+        android:text="v0.3-reset-100"
         android:textColor="#9E9E9E"
-        android:textSize="13sp"
-        android:padding="10dp"
+        android:textSize="14sp"
+        android:textStyle="bold"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
