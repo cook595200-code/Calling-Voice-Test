@@ -3,6 +3,29 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def loadOptionalSecret(String keyName) {
+    def envFile = rootProject.file('.env')
+    if (envFile.exists()) {
+        for (String line : envFile.readLines('UTF-8')) {
+            def trimmed = line.trim()
+            if (trimmed.startsWith('#') || !trimmed.contains('=')) continue
+            def idx = trimmed.indexOf('=')
+            def k = trimmed.substring(0, idx).trim()
+            if (k == keyName) {
+                return trimmed.substring(idx + 1).trim().replaceAll('^"|"$', '')
+            }
+        }
+    }
+    def localPropsFile = rootProject.file('local.properties')
+    if (localPropsFile.exists()) {
+        def props = new Properties()
+        localPropsFile.withInputStream { props.load(it) }
+        def v = props.getProperty(keyName)
+        if (v != null && !v.trim().isEmpty()) return v.trim()
+    }
+    return ""
+}
+
 android {
     namespace 'com.experiment.callingvoicetest'
     compileSdk 34
@@ -11,8 +34,10 @@ android {
         applicationId "com.experiment.callingvoicetest"
         minSdk 26
         targetSdk 34
-        versionCode 4
-        versionName "0.4-wake-fix"
+        versionCode 5
+        versionName "0.5-smart-hybrid"
+
+        buildConfigField "String", "GEMINI_API_KEY", "\"${loadOptionalSecret('GEMINI_API_KEY').replace('\\', '\\\\').replace('\"', '\\\"')}\""
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -49,6 +49,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var storeMenuDictionary: StoreMenuJsonDictionary
     private lateinit var voiceLogger: LocalVoiceLogger
     private lateinit var sessionController: VoiceSessionController
+    private lateinit var cloudAiClient: CloudAiFallbackClient
+    private lateinit var wakeWordEngine: WakeWordEngine
 
     // TTS & STT & 오디오 제어
     private var tts: TextToSpeech? = null
@@ -64,6 +66,10 @@ class MainActivity : AppCompatActivity() {
     private val liveHudLines = ArrayDeque<String>(6)
     private val hudTimeFormat = SimpleDateFormat("HH:mm:ss", Locale.KOREA)
 
+    // 원샷(One-Shot) 발화 보호 버퍼: 호출어가 부분인식되어도 뒷말이 끝날 때까지 수집
+    private var latestSleepPartialWithWake: String = ""
+    private var oneShotSettleRunnable: Runnable? = null
+
     // 로컬 규칙 & 주문 컨텍스트
     private var localVoiceRules: List<LocalVoiceRule> = emptyList()
     private var pendingClarifyEntry: LocalPhraseEntry? = null
@@ -75,7 +81,7 @@ class MainActivity : AppCompatActivity() {
     private val lastSuccessfulOrders = mutableListOf<OrderItem>()
     private var lastRawSpeech: String = ""
 
-    // 현재 ACTIVE_LISTENING 세션의 PCM 버퍼 (로컬 WAV 저장용)
+    // 현재 세션의 PCM 버퍼 (로컬 WAV 저장용)
     private val capturedAudioBuffer = ByteArrayOutputStream()
 
     // 메인 스레드 핸들러 및 개별 Runnable
@@ -90,12 +96,12 @@ class MainActivity : AppCompatActivity() {
     private var isTtsReady = false
     private var wasPaused = false
 
-    // 3초 무음 자동 꺼짐 타이머
+    // 단독 호출 후 ACTIVE_LISTENING에서 5초 무음 시 자동 절전 복귀
     private val silenceAutoSleepRunnable = Runnable {
         if (isForceStopped.get() || sessionController.isStopped) return@Runnable
         if (sessionController.isActiveListeningPhase) {
-            Log.d(TAG, "3초 무음 감지 -> 즉시 주문 마이크 종료 및 SLEEP 자동 복귀")
-            appendLiveLog("⏱️ 3초 무음 -> 자동 절전 대기(SLEEP)")
+            Log.d(TAG, "5초 무음 감지 -> 즉시 주문 마이크 종료 및 SLEEP 자동 복귀")
+            appendLiveLog("⏱️ 5초 무음 -> 자동 절전 대기(SLEEP)")
             enterSleepOnSilence()
         }
     }
@@ -110,8 +116,10 @@ class MainActivity : AppCompatActivity() {
 
         // 자가 음성 유입 원천 차단: UtteranceProgressListener.onDone 이후 정확히 300ms 뒤 마이크 오픈
         private const val POST_TTS_MIC_DELAY_MS = 300L
-        // 3초 무음 자동 꺼짐 기준
-        private const val SILENCE_AUTO_SLEEP_MS = 3000L
+        // 단독 호출 후 주문 듣기 무음 자동 꺼짐 (5초)
+        private const val ACTIVE_SILENCE_AUTO_SLEEP_MS = 5000L
+        // 원샷 발화 보호: 부분인식에서 호출어 감지 후 뒷말이 이어지는지 기다리는 짧은 정산 시간 (950ms)
+        private const val ONE_SHOT_SETTLE_MS = 950L
 
         private const val UTTERANCE_WAKE_UP = "WAKE_UP_GUIDE"
         private const val UTTERANCE_CLARIFY = "CLARIFY_GUIDE"
@@ -130,6 +138,8 @@ class MainActivity : AppCompatActivity() {
         phrase100Matcher = LocalPhrase100Matcher.loadFromAssets(this)
         storeMenuDictionary = StoreMenuJsonDictionary.loadFromAssets(this)
         voiceLogger = LocalVoiceLogger.forApp(this)
+        cloudAiClient = GeminiCloudAiFallbackClient.fromPreferences(sharedPreferences, BuildConfig.GEMINI_API_KEY)
+        wakeWordEngine = WakeWordEngineSelector.selectBest(this)
 
         val mergedWakeWords = (VoiceSessionController.DEFAULT_WAKE_WORDS + phrase100Matcher.wakeWords).distinct()
         sessionController = VoiceSessionController(
@@ -179,7 +189,7 @@ class MainActivity : AppCompatActivity() {
             if (checkMicrophonePermission()) {
                 val decision = sessionController.onManualWake(SystemClock.elapsedRealtime())
                 if (decision is VoiceSessionController.WakeDecision.SpeakWakeReply) {
-                    appendLiveLog("👆 수동 버튼 호출 -> 네, 말씀하세요")
+                    appendLiveLog("👆 수동 호출 -> 네, 말씀하세요")
                     executeWakeUpSequence(decision.replySpeech)
                 }
             } else {
@@ -193,7 +203,9 @@ class MainActivity : AppCompatActivity() {
 
         updateStateUi(VoiceState.SLEEP)
         updateMicHud(MicHudState.REBOOTING, "🟡 마이크 초기화 중...")
-        appendLiveLog("시스템 시작 (v${BuildConfig.VERSION_NAME}, 호출어 ${mergedWakeWords.size}종)")
+        val aiStatus = if (cloudAiClient.isConfigured()) "Gemini Flash 활성" else "로컬 전용(AI키 미설정)"
+        appendLiveLog("시작 v${BuildConfig.VERSION_NAME} | $aiStatus")
+        appendLiveLog("엔진: ${wakeWordEngine.statusSummary(this)}")
 
         initTextToSpeech()
         checkAndRequestPermissions()
@@ -233,6 +245,18 @@ class MainActivity : AppCompatActivity() {
         binding.tvMicHudState.text = text
     }
 
+    private fun updateCenterDebugCards(rawText: String, parsedSummary: String, isAiOrError: Boolean = false) {
+        binding.tvResult.text = "방금 들은 원문: \"$rawText\""
+        binding.tvParsedSummary.text = "해석 결과: $parsedSummary"
+        if (isAiOrError) {
+            binding.tvParsedSummary.setBackgroundColor(Color.parseColor("#1E2438"))
+            binding.tvParsedSummary.setTextColor(Color.parseColor("#82B1FF"))
+        } else {
+            binding.tvParsedSummary.setBackgroundColor(Color.parseColor("#102818"))
+            binding.tvParsedSummary.setTextColor(Color.parseColor("#69F0AE"))
+        }
+    }
+
     private fun appendLiveLog(message: String) {
         val ts = hudTimeFormat.format(Date())
         val line = "[$ts] $message"
@@ -260,6 +284,7 @@ class MainActivity : AppCompatActivity() {
         destroyRecognizerNow()
         setSleepStreamsMuted(false)
 
+        latestSleepPartialWithWake = ""
         pendingClarifyEntry = null
         activeConfirmMatch = null
         capturedAudioBuffer.reset()
@@ -282,9 +307,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * 현재 진행 중인 STT만 중단 (인스턴스는 재사용 가능 상태로 유지하여 시스템 스로틀링 방지).
-     */
     private fun cancelRecognizerKeepingInstance() {
         sessionController.invalidateRecognitionSession()
         val rec = speechRecognizer ?: return
@@ -292,9 +314,6 @@ class MainActivity : AppCompatActivity() {
         try { rec.cancel() } catch (_: Exception) {}
     }
 
-    /**
-     * SpeechRecognizer 완전 파괴 (강제 정지, 치명 오류 복구, onPause/onDestroy 시에만 호출).
-     */
     private fun destroyRecognizerNow() {
         sessionController.invalidateRecognitionSession()
         val rec = speechRecognizer
@@ -306,9 +325,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * SLEEP 구간 진입 시 1회만 알림/시스템 스트림 음소거, 이탈 시 1회만 복구 (매 사이클 반복 토글 제거).
-     */
     private fun setSleepStreamsMuted(mute: Boolean) {
         if (isSleepStreamsMuted == mute) return
         val am = audioManager ?: return
@@ -328,6 +344,7 @@ class MainActivity : AppCompatActivity() {
         postTtsMicRunnable = null
         busyRetryRunnable = null
         ttsWatchdogRunnable = null
+        oneShotSettleRunnable = null
     }
 
     private fun cancelActiveTimersOnly() {
@@ -336,6 +353,7 @@ class MainActivity : AppCompatActivity() {
         postTtsMicRunnable?.let { handler.removeCallbacks(it) }
         busyRetryRunnable?.let { handler.removeCallbacks(it) }
         ttsWatchdogRunnable?.let { handler.removeCallbacks(it) }
+        oneShotSettleRunnable?.let { handler.removeCallbacks(it) }
         handler.removeCallbacks(silenceAutoSleepRunnable)
         clearRunnableRefs()
     }
@@ -429,29 +447,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupTtsProgressListener() {
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {
-                Log.d(TAG, "TTS Start: $utteranceId")
-            }
-
+            override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {
-                Log.d(TAG, "TTS onDone: $utteranceId")
                 handler.post { handleTtsUtteranceDone(utteranceId) }
             }
-
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
                 handler.post { handleTtsUtteranceDone(utteranceId) }
             }
-
             override fun onError(utteranceId: String?, errorCode: Int) {
                 handler.post { handleTtsUtteranceDone(utteranceId) }
             }
         })
     }
 
-    /**
-     * 자가 음성 유입 원천 차단: UtteranceProgressListener.onDone 이후 정확히 300ms 뒤 주문 마이크 오픈.
-     */
     private fun handleTtsUtteranceDone(utteranceId: String?) {
         ttsWatchdogRunnable?.let { handler.removeCallbacks(it) }
         ttsWatchdogRunnable = null
@@ -488,12 +497,13 @@ class MainActivity : AppCompatActivity() {
         if (isForceStopped.get() || sessionController.isStopped) return
         cancelActiveTimersOnly()
         cancelRecognizerKeepingInstance()
+        latestSleepPartialWithWake = ""
         pendingClarifyEntry = null
         activeConfirmMatch = null
         if (sessionController.onSilenceAutoSleep(SystemClock.elapsedRealtime())) {
             updateStateUi(VoiceState.SLEEP)
-            updateMicHud(MicHudState.REBOOTING, "🟡 3초 무음 -> 대기 마이크 전환중")
-            binding.tvStatus.text = "3초 무음으로 절전 대기 전환 — '사장님'을 부르면 바로 켜집니다."
+            updateMicHud(MicHudState.REBOOTING, "🟡 무음 종료 -> 대기 마이크 전환중")
+            binding.tvStatus.text = "무음으로 절전 대기 전환 — '사장님 물티슈 주세요'처럼 바로 불러주세요."
             scheduleSleepListening(200L, recreateRecognizer = false)
         }
     }
@@ -502,6 +512,7 @@ class MainActivity : AppCompatActivity() {
         if (isForceStopped.get() || sessionController.isStopped) return
         cancelActiveTimersOnly()
         cancelRecognizerKeepingInstance()
+        latestSleepPartialWithWake = ""
         pendingClarifyEntry = null
         activeConfirmMatch = null
         sessionController.returnToSleepAfterTts(SystemClock.elapsedRealtime())
@@ -534,6 +545,30 @@ class MainActivity : AppCompatActivity() {
         handler.postDelayed(r, delayMs)
     }
 
+    /**
+     * [v0.5 원샷 보호 정산 타이머]
+     * 부분인식에서 호출어가 감지된 뒤 뒷말이 950ms 동안 더 안 들어오면
+     * 그때까지 수집된 문장 전체로 원샷 주문인지 단독 호출인지 즉시 정산한다.
+     */
+    private fun armOneShotSettleTimer(sessionId: Long) {
+        oneShotSettleRunnable?.let { handler.removeCallbacks(it) }
+        val r = Runnable {
+            if (isForceStopped.get() || !sessionController.isCurrentSession(sessionId)) return@Runnable
+            if (sessionController.state != VoiceState.SLEEP) return@Runnable
+            val buffered = latestSleepPartialWithWake.trim()
+            if (buffered.isNotEmpty()) {
+                latestSleepPartialWithWake = ""
+                val audio = capturedAudioBuffer.toByteArray()
+                capturedAudioBuffer.reset()
+                appendLiveLog("⚡[발화끝정산] \"$buffered\"")
+                cancelRecognizerKeepingInstance()
+                handleSleepFinalResult(buffered, audio)
+            }
+        }
+        oneShotSettleRunnable = r
+        handler.postDelayed(r, ONE_SHOT_SETTLE_MS)
+    }
+
     private fun updateStateUi(state: VoiceState) {
         when (state) {
             VoiceState.STOPPED -> {
@@ -551,7 +586,7 @@ class MainActivity : AppCompatActivity() {
                 binding.btnForceStop.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#D32F2F"))
                 binding.btnCallVoice.alpha = 0.45f
                 binding.btnCallVoice.text = "절전 대기\n(SLEEP)\n🎤 '사장님'"
-                binding.tvStatus.text = "절전 대기 중: '사장님', '여기요', '저기요'로 호출해 주세요."
+                binding.tvStatus.text = "절전 대기 중: '사장님' 또는 '사장님 물티슈 주세요'처럼 바로 불러주세요."
                 binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.light_gray))
             }
             VoiceState.WAKING_UP -> {
@@ -567,14 +602,14 @@ class MainActivity : AppCompatActivity() {
                 binding.rootLayout.setBackgroundColor(Color.parseColor("#141B24"))
                 binding.btnCallVoice.alpha = 1.0f
                 binding.btnCallVoice.text = "주문 듣는 중\n(ACTIVE)\n🎤 말씀하세요"
-                binding.tvStatus.text = "🎤 주문을 말씀해 주세요 (3초 무음 시 자동 대기 전환)"
+                binding.tvStatus.text = "🎤 주문을 말씀해 주세요 (무음 5초 시 자동 대기 전환)"
                 binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.yellow_text))
             }
             VoiceState.PROCESSING -> {
                 binding.rootLayout.setBackgroundColor(Color.parseColor("#141B24"))
                 binding.btnCallVoice.alpha = 1.0f
-                binding.btnCallVoice.text = "주문 분석 중\n⚙️ 로컬100"
-                binding.tvStatus.text = "⚙️ 로컬 100가지 사전에서 주문 확인 중..."
+                binding.btnCallVoice.text = "주문 분석 중\n⚙️ 하이브리드"
+                binding.tvStatus.text = "⚙️ 1단계 로컬 퍼지 / 2단계 AI 분석 중..."
                 binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.yellow_text))
             }
             VoiceState.CLARIFYING_CHOICE -> {
@@ -592,7 +627,7 @@ class MainActivity : AppCompatActivity() {
             VoiceState.COMPLETING_ORDER -> {
                 binding.rootLayout.setBackgroundColor(Color.parseColor("#141B24"))
                 binding.btnCallVoice.alpha = 1.0f
-                binding.btnCallVoice.text = "안내 중\n✅ 잠시만요"
+                binding.btnCallVoice.text = "확인 완료\n✅ 잠시만요"
             }
         }
     }
@@ -619,12 +654,13 @@ class MainActivity : AppCompatActivity() {
 
         val recognizer = speechRecognizer ?: return
         capturedAudioBuffer.reset()
-        val sessionId = sessionController.nextRecognitionSession()
+        latestSleepPartialWithWake = ""
+        oneShotSettleRunnable?.let { handler.removeCallbacks(it) }
+        oneShotSettleRunnable = null
 
-        // SLEEP일 때만 비프음 억제 음소거 유지, ACTIVE에서는 즉시 복구
+        val sessionId = sessionController.nextRecognitionSession()
         setSleepStreamsMuted(stateAtStart == VoiceState.SLEEP)
 
-        // 재부팅/오픈 준비 상태 HUD 표시
         updateMicHud(
             MicHudState.REBOOTING,
             if (stateAtStart == VoiceState.SLEEP) "🟡 마이크 재부팅중 (빈틈)" else "🟡 주문 마이크 여는중..."
@@ -632,26 +668,25 @@ class MainActivity : AppCompatActivity() {
 
         handler.removeCallbacks(silenceAutoSleepRunnable)
         if (sessionController.isActiveListeningPhase) {
-            handler.postDelayed(silenceAutoSleepRunnable, SILENCE_AUTO_SLEEP_MS)
+            handler.postDelayed(silenceAutoSleepRunnable, ACTIVE_SILENCE_AUTO_SLEEP_MS)
         }
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR")
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            // [v0.4 핵심] 실시간 부분 인식 활성화 -> "사장/사장님/차장님/여기" 감지 즉시 0.1초 전환!
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra("android.speech.extra.AUDIO_SOURCE", 6)
 
             if (stateAtStart == VoiceState.SLEEP) {
-                // SLEEP에서 귀가 최대한 오래 열려 있도록 침묵 종료 시간을 넉넉히 늘려 재부팅 빈틈 최소화
+                // 원샷 복합 발화를 뒷말까지 끊기지 않게 충분히 듣기 위해 넉넉한 창 유지
                 putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 4500L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
             } else {
                 putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1000L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1300L)
             }
         }
 
@@ -661,9 +696,9 @@ class MainActivity : AppCompatActivity() {
                 sessionController.onMicReadySucceeded()
                 val cur = sessionController.state
                 if (cur == VoiceState.SLEEP) {
-                    updateMicHud(MicHudState.OPEN_SLEEP, "🟢 귀 열림 (호출 대기중)")
+                    updateMicHud(MicHudState.OPEN_SLEEP, "🟢 귀 열림 (호출·원샷 대기중)")
                 } else if (sessionController.isActiveListeningPhase) {
-                    updateMicHud(MicHudState.ACTIVE_LISTENING, "🔵 주문 듣는중 (말씀해 주세요)")
+                    updateMicHud(MicHudState.ACTIVE_LISTENING, "🔵 주문 듣는중 (무음 5초 대기)")
                 }
             }
 
@@ -679,7 +714,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onBufferReceived(buffer: ByteArray?) {
                 if (isForceStopped.get() || !sessionController.isCurrentSession(sessionId)) return
-                if (buffer != null && buffer.isNotEmpty() && sessionController.isActiveListeningPhase) {
+                if (buffer != null && buffer.isNotEmpty()) {
                     if (capturedAudioBuffer.size() < 1_024_000) {
                         capturedAudioBuffer.write(buffer)
                     }
@@ -688,14 +723,15 @@ class MainActivity : AppCompatActivity() {
 
             override fun onEndOfSpeech() {
                 if (isForceStopped.get() || !sessionController.isCurrentSession(sessionId)) return
-                if (sessionController.state == VoiceState.SLEEP) {
+                if (sessionController.state == VoiceState.SLEEP && latestSleepPartialWithWake.isBlank()) {
                     updateMicHud(MicHudState.REBOOTING, "🟡 마이크 재부팅중 (발화 종료)")
                 }
             }
 
             /**
-             * [v0.4 핵심] 실시간 부분 인식(Partial Results):
-             * SLEEP에서 호출어 및 유사 오인식 발음이 1글자라도 완성되는 순간 0.1초 내 즉시 낚아챔!
+             * [v0.5 원샷 보호 핵심]
+             * SLEEP에서 호출어가 스쳐도 리스너를 즉시 끊지 않고 끝까지 뒷말을 수집한다!
+             * 말이 멈추면(950ms 정산 타이머 또는 onResults) 전체 문장을 한 번에 판정한다.
              */
             override fun onPartialResults(partialResults: Bundle?) {
                 if (isForceStopped.get() || !sessionController.isCurrentSession(sessionId)) return
@@ -706,10 +742,12 @@ class MainActivity : AppCompatActivity() {
                 val cur = sessionController.state
                 if (cur == VoiceState.SLEEP) {
                     when (val decision = sessionController.onSleepPartialSpeech(partialText, SystemClock.elapsedRealtime())) {
-                        is VoiceSessionController.PartialWakeDecision.InstantWake -> {
-                            appendLiveLog("⚡[부분낚아챔:${decision.matchedKeyword}] \"$partialText\"")
-                            cancelRecognizerKeepingInstance()
-                            executeWakeUpSequence(decision.replySpeech)
+                        is VoiceSessionController.PartialWakeDecision.WakeDetectedKeepListening -> {
+                            latestSleepPartialWithWake = partialText
+                            binding.tvResult.text = "방금 들은 원문: \"$partialText\" (뒷말 듣는중...)"
+                            updateMicHud(MicHudState.ACTIVE_LISTENING, "🔵 호출 감지! 뒷말 끝까지 듣는중...")
+                            appendLiveLog("👂[원샷수집:${decision.matchedKeyword}] \"$partialText\"")
+                            armOneShotSettleTimer(sessionId)
                         }
                         VoiceSessionController.PartialWakeDecision.KeepListening -> {
                             appendLiveLog("[부분] \"$partialText\"")
@@ -718,7 +756,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 } else if (sessionController.isActiveListeningPhase) {
                     handler.removeCallbacks(silenceAutoSleepRunnable)
-                    binding.tvResult.text = partialText
+                    binding.tvResult.text = "방금 들은 원문: \"$partialText\""
                     appendLiveLog("[주문부분] \"$partialText\"")
                 }
             }
@@ -726,10 +764,22 @@ class MainActivity : AppCompatActivity() {
             override fun onError(error: Int) {
                 if (isForceStopped.get() || !sessionController.isCurrentSession(sessionId)) return
                 handler.removeCallbacks(silenceAutoSleepRunnable)
+                oneShotSettleRunnable?.let { handler.removeCallbacks(it) }
+                oneShotSettleRunnable = null
 
                 val currentState = sessionController.state
                 val errorName = getErrorMessage(error)
-                Log.d(TAG, "STT Error E$error($errorName) in state=$currentState")
+
+                // SLEEP 중 에러가 나기 직전에 이미 호출어 포함 부분인식을 잡아두었다면 버리지 않고 즉시 처리!
+                if (currentState == VoiceState.SLEEP && latestSleepPartialWithWake.isNotBlank()) {
+                    val saved = latestSleepPartialWithWake
+                    latestSleepPartialWithWake = ""
+                    val audio = capturedAudioBuffer.toByteArray()
+                    capturedAudioBuffer.reset()
+                    appendLiveLog("⚡[부분복구] \"$saved\"")
+                    handleSleepFinalResult(saved, audio)
+                    return
+                }
 
                 if (currentState == VoiceState.SLEEP) {
                     val recovery = sessionController.computeSleepErrorRecovery(error)
@@ -737,16 +787,14 @@ class MainActivity : AppCompatActivity() {
                         updateMicHud(MicHudState.REBOOTING, "🟡 마이크 재부팅중 (E$error:${recovery.label} · ${recovery.delayMs}ms)")
                     } else {
                         updateMicHud(MicHudState.ERROR, "🔴 에러 E$error: $errorName (${recovery.delayMs}ms 복구중)")
-                        appendLiveLog("🔴 에러 E$error($errorName) -> ${recovery.delayMs}ms ${if (recovery.needRecreateRecognizer) "재생성" else "재시작"}")
+                        appendLiveLog("🔴 에러 E$error($errorName) -> ${recovery.delayMs}ms")
                     }
                     scheduleSleepListening(recovery.delayMs, recreateRecognizer = recovery.needRecreateRecognizer)
                     return
                 }
 
-                // ACTIVE 중 리소스 경합(BUSY/CLIENT)은 1회 안전 복구
                 if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_CLIENT) {
                     updateMicHud(MicHudState.ERROR, "🔴 주문중 에러 E$error: $errorName")
-                    appendLiveLog("🔴 주문중 E$error($errorName)")
                     when (val busy = sessionController.onRecognizerBusy()) {
                         is VoiceSessionController.BusyDecision.RetryAfterMs -> {
                             busyRetryRunnable?.let { handler.removeCallbacks(it) }
@@ -763,24 +811,27 @@ class MainActivity : AppCompatActivity() {
                     return
                 }
 
-                // ACTIVE 중 무음/미매칭 -> 즉시 조용히 SLEEP 전환
-                appendLiveLog("🔵 주문종료(E$error:$errorName) -> SLEEP 복귀")
+                appendLiveLog("🔵 주문종료(E$error:$errorName) -> SLEEP")
                 enterSleepOnSilence()
             }
 
             override fun onResults(results: Bundle?) {
                 if (isForceStopped.get() || !sessionController.isCurrentSession(sessionId)) return
                 handler.removeCallbacks(silenceAutoSleepRunnable)
+                oneShotSettleRunnable?.let { handler.removeCallbacks(it) }
+                oneShotSettleRunnable = null
 
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                val text = matches?.firstOrNull()?.trim() ?: ""
+                val finalText = matches?.firstOrNull()?.trim() ?: ""
+                val bestText = if (finalText.length >= latestSleepPartialWithWake.length) finalText else latestSleepPartialWithWake
+                latestSleepPartialWithWake = ""
+
                 val capturedAudio = capturedAudioBuffer.toByteArray()
                 capturedAudioBuffer.reset()
 
                 val currentState = sessionController.state
-                if (text.isEmpty()) {
+                if (bestText.isEmpty()) {
                     if (currentState == VoiceState.SLEEP) {
-                        updateMicHud(MicHudState.REBOOTING, "🟡 마이크 재부팅중 (빈 결과)")
                         scheduleSleepListening(180L, recreateRecognizer = false)
                     } else {
                         enterSleepOnSilence()
@@ -789,27 +840,26 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 when (currentState) {
-                    VoiceState.SLEEP -> handleSleepFinalResult(text, capturedAudio)
+                    VoiceState.SLEEP -> handleSleepFinalResult(bestText, capturedAudio)
                     VoiceState.ACTIVE_LISTENING -> {
-                        appendLiveLog("🔵[주문확정텍스트] \"$text\"")
+                        appendLiveLog("🔵[주문확정텍스트] \"$bestText\"")
                         if (sessionController.onActiveSpeechReceived()) {
                             updateStateUi(VoiceState.PROCESSING)
-                            updateMicHud(MicHudState.REBOOTING, "🟡 주문 분석 중...")
-                            processActiveOrderSpeech(text, capturedAudio)
+                            processOrderHybrid(bestText, capturedAudio, isOneShot = false)
                         }
                     }
                     VoiceState.CLARIFYING_CHOICE -> {
-                        appendLiveLog("🔵[선택응답] \"$text\"")
+                        appendLiveLog("🔵[선택응답] \"$bestText\"")
                         if (sessionController.onActiveSpeechReceived()) {
                             updateStateUi(VoiceState.PROCESSING)
-                            processClarificationSpeech(text, capturedAudio)
+                            processClarificationSpeech(bestText, capturedAudio)
                         }
                     }
                     VoiceState.CONFIRMING_ORDER -> {
-                        appendLiveLog("🔵[확인응답] \"$text\"")
+                        appendLiveLog("🔵[확인응답] \"$bestText\"")
                         if (sessionController.onActiveSpeechReceived()) {
                             updateStateUi(VoiceState.PROCESSING)
-                            processConfirmationSpeech(text, capturedAudio)
+                            processConfirmationSpeech(bestText, capturedAudio)
                         }
                     }
                     else -> Unit
@@ -823,8 +873,7 @@ class MainActivity : AppCompatActivity() {
             recognizer.startListening(intent)
         } catch (e: Exception) {
             e.printStackTrace()
-            updateMicHud(MicHudState.ERROR, "🔴 에러: startListening 예외 (${e.javaClass.simpleName})")
-            appendLiveLog("🔴 시작예외: ${e.message}")
+            updateMicHud(MicHudState.ERROR, "🔴 에러: startListening 예외")
             if (!isForceStopped.get()) {
                 if (sessionController.state == VoiceState.SLEEP) {
                     scheduleSleepListening(900L, recreateRecognizer = true)
@@ -840,24 +889,26 @@ class MainActivity : AppCompatActivity() {
         when (val decision = sessionController.onSleepSpeechResult(text, SystemClock.elapsedRealtime())) {
             VoiceSessionController.WakeDecision.IgnoredStoppedOrLocked -> Unit
             VoiceSessionController.WakeDecision.NotWakeWord -> {
-                // 무시된 잡음·오인식 단어를 HUD 최근 5줄에 실시간 표시!
                 appendLiveLog("[무시] \"$text\" (호출어 아님)")
                 updateMicHud(MicHudState.REBOOTING, "🟡 마이크 재부팅중 (호출어 아님)")
                 scheduleSleepListening(180L, recreateRecognizer = false)
             }
             is VoiceSessionController.WakeDecision.SpeakWakeReply -> {
-                appendLiveLog("⚡[호출감지:${decision.matchedKeyword}] \"$text\"")
+                // 단독 호출("사장님~", "여기요!") -> "네, 말씀하세요" -> 300ms 후 ACTIVE_LISTENING(5초 무음 대기)
+                updateCenterDebugCards(text, "단독 호출 감지(${decision.matchedKeyword}) -> 주문 듣기 전환")
+                appendLiveLog("⚡[단독호출:${decision.matchedKeyword}] \"$text\"")
                 executeWakeUpSequence(decision.replySpeech)
             }
             is VoiceSessionController.WakeDecision.DirectOrder -> {
-                appendLiveLog("⚡[호출+주문:${decision.matchedKeyword}] \"${decision.remainingText}\"")
+                // 원샷 복합 발화("사장님 물티슈 주세요", "여기 소주 한 병 더 줘") -> "네, 말씀하세요" 건너뛰고 즉시 매칭·확인!
+                appendLiveLog("🚀[원샷직행:${decision.matchedKeyword}] \"${decision.remainingText}\"")
                 cancelActiveTimersOnly()
                 cancelRecognizerKeepingInstance()
                 setSleepStreamsMuted(false)
                 playBeepSound(true)
                 sendCallToPc()
                 updateStateUi(VoiceState.PROCESSING)
-                processActiveOrderSpeech(decision.remainingText, capturedAudio)
+                processOrderHybrid(rawFullText = text, capturedAudio = capturedAudio, isOneShot = true)
             }
         }
     }
@@ -881,50 +932,95 @@ class MainActivity : AppCompatActivity() {
         handler.postDelayed(r, 120L)
     }
 
-    private fun processActiveOrderSpeech(text: String, capturedAudio: ByteArray) {
+    /**
+     * [v0.5 2단계 하이브리드 매칭 파이프라인]
+     * - 1단계 (비용 0원): LocalPhrase100Matcher.analyzeSmart() -> 정규화 + 긴 단어 우선 + 자모 퍼지 매칭
+     *   - 원샷 발화(isOneShot=true): "네, 물티슈 1개 확인했습니다." 즉시 응답 + PC 전송 + SLEEP 복귀!
+     *   - 대화형 발화(isOneShot=false): 재확인 또는 즉시 안내 후 완료!
+     * - 2단계 (선택적 경량 AI Fallback): 1단계 미매칭 시 Gemini Flash JSON 해석 (키 미설정 시 최유사 후보/정중 안내 + 실패 로그)
+     */
+    private fun processOrderHybrid(rawFullText: String, capturedAudio: ByteArray, isOneShot: Boolean) {
         if (isForceStopped.get()) return
-        binding.tvResult.text = text
-        lastRawSpeech = text
+        lastRawSpeech = rawFullText
         pendingClarifyEntry = null
         activeConfirmMatch = null
         val tableNo = currentTableNo()
 
-        val cleaned = phrase100Matcher.stripWakeWords(text)
+        val cleaned = phrase100Matcher.stripWakeWords(rawFullText)
         if (cleaned.isEmpty()) {
-            if (sessionController.resumeActiveListeningLocked()) {
+            if (isOneShot) {
+                executeWakeUpSequence(phrase100Matcher.wakeUpReply)
+            } else if (sessionController.resumeActiveListeningLocked()) {
                 updateStateUi(VoiceState.ACTIVE_LISTENING)
                 scheduleActiveMicOpen(200L)
             }
             return
         }
 
-        if (phrase100Matcher.isConfirmNo(cleaned) && phrase100Matcher.matchOrdersOrServices(cleaned).isEmpty()) {
-            voiceLogger.logOrderCapture(tableNo, "ACTIVE", text, capturedAudio, "LOCAL_100_CANCEL", "취소", false)
+        // 취소 발화
+        if (!isOneShot && phrase100Matcher.isConfirmNo(cleaned) && phrase100Matcher.matchOrdersOrServices(cleaned).isEmpty()) {
+            updateCenterDebugCards(rawFullText, "주문 취소 / 로컬")
+            voiceLogger.logOrderCapture(tableNo, "ACTIVE", rawFullText, capturedAudio, "LOCAL_CANCEL", "취소", false)
             handleCancelSpeech()
             return
         }
 
-        val directReply = phrase100Matcher.matchDirectReply(cleaned)
-        if (directReply != null) {
-            val reply = phrase100Matcher.renderReply(directReply)
-            voiceLogger.logOrderCapture(tableNo, "ACTIVE", text, capturedAudio, "LOCAL_100_DIRECT_REPLY", directReply.entry.standardName, false)
-            saveRecordToDatabase("로컬100 안내: $text -> $reply", isSuccess = true)
+        // [1단계] 100가지 로컬 스마트 추출 (정확 + 긴 단어 우선 + 자모 퍼지 매칭)
+        val smart = phrase100Matcher.analyzeSmart(rawFullText)
+
+        // 1-A. 즉시 안내 (추천메뉴 / 화장실 / 와이파이)
+        if (smart.directReply != null) {
+            val reply = phrase100Matcher.renderReply(smart.directReply)
+            updateCenterDebugCards(rawFullText, "${smart.directReply.entry.standardName} / 안내 / 로컬(정확)")
+            voiceLogger.logOrderCapture(tableNo, if (isOneShot) "ONE_SHOT" else "ACTIVE", rawFullText, capturedAudio, "LOCAL_100_DIRECT_REPLY", smart.directReply.entry.standardName, false)
+            saveRecordToDatabase("로컬 안내: $rawFullText -> $reply", isSuccess = true)
             sessionController.enterCompletingOrder()
             updateStateUi(VoiceState.COMPLETING_ORDER)
             binding.tvStatus.text = "로컬 안내: $reply"
-            binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.green_success))
             speakFeedback(reply, UTTERANCE_COMPLETE)
             return
         }
 
-        val local100Matches = phrase100Matcher.matchOrdersOrServices(cleaned)
-        if (local100Matches.isNotEmpty()) {
-            if (local100Matches.size == 1 && local100Matches.first().entry.actionType == LocalPhrase100Matcher.ACTION_CLARIFY) {
-                val clarify = local100Matches.first()
+        // 1-B. 로컬 정확 또는 퍼지 매칭 성공! (외부 AI 호출 0원)
+        if (smart.matches.isNotEmpty()) {
+            val modeLabel = if (smart.matchMode == "LOCAL_FUZZY") {
+                "로컬(퍼지 ${(smart.bestConfidence * 100).toInt()}%)"
+            } else {
+                "로컬(정확)"
+            }
+            val itemSummary = smart.matches.joinToString(", ") {
+                if (it.entry.isServiceOnly) it.entry.standardName else "${it.entry.standardName} ${it.quantity}${it.entry.unit.ifBlank { "개" }}"
+            }
+
+            // 원샷 복합 발화: "네, 말씀하세요" 없이 즉시 "네, [품목 수량] 확인했습니다." 한 번에 응답 + PC 전송 + SLEEP 복귀!
+            if (isOneShot) {
+                val oneShotSpeech = phrase100Matcher.renderOneShotConfirmSpeech(smart.matches)
+                currentOrders.clear()
+                currentOrders.addAll(smart.matches.map { OrderItem(it.entry.standardName, it.quantity) })
+                lastSuccessfulOrders.clear()
+                lastSuccessfulOrders.addAll(currentOrders.map { OrderItem(it.item, it.qty) })
+
+                updateCenterDebugCards(rawFullText, "$itemSummary | $modeLabel·원샷")
+                voiceLogger.logOrderCapture(tableNo, "ONE_SHOT", rawFullText, capturedAudio, "${smart.matchMode}_ONESHOT", itemSummary, false)
+                saveRecordToDatabase("원샷주문: $rawFullText -> $itemSummary", isSuccess = true)
+                sendOrderToPcMultiple(currentOrders)
+
+                sessionController.enterCompletingOrder()
+                updateStateUi(VoiceState.COMPLETING_ORDER)
+                binding.tvStatus.text = "✅ $oneShotSpeech"
+                binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.green_success))
+                speakFeedback(oneShotSpeech, UTTERANCE_COMPLETE)
+                return
+            }
+
+            // 대화형 ACTIVE_LISTENING 발화 처리
+            if (smart.matches.size == 1 && smart.matches.first().entry.actionType == LocalPhrase100Matcher.ACTION_CLARIFY) {
+                val clarify = smart.matches.first()
                 pendingClarifyEntry = clarify.entry
                 pendingClarifyQty = clarify.quantity
                 val speech = phrase100Matcher.renderReply(clarify)
-                voiceLogger.logOrderCapture(tableNo, "ACTIVE", text, capturedAudio, "LOCAL_100_CLARIFY", clarify.entry.standardName, false)
+                updateCenterDebugCards(rawFullText, "${clarify.entry.standardName} (종류 확인) | $modeLabel")
+                voiceLogger.logOrderCapture(tableNo, "ACTIVE", rawFullText, capturedAudio, "${smart.matchMode}_CLARIFY", clarify.entry.standardName, false)
                 if (sessionController.enterClarifyingChoice()) {
                     updateStateUi(VoiceState.CLARIFYING_CHOICE)
                     binding.tvStatus.text = "되묻기: $speech"
@@ -933,60 +1029,78 @@ class MainActivity : AppCompatActivity() {
                 return
             }
 
-            val concreteOrders = local100Matches.filter { it.entry.actionType != LocalPhrase100Matcher.ACTION_CLARIFY }
-            val chosen = if (concreteOrders.isNotEmpty()) concreteOrders else local100Matches
             currentOrders.clear()
-            currentOrders.addAll(chosen.map { OrderItem(it.entry.standardName, it.quantity) })
-            activeConfirmMatch = if (chosen.size == 1) chosen.first() else null
-
-            voiceLogger.logOrderCapture(
-                tableNo = tableNo,
-                stateName = "ACTIVE",
-                rawText = text,
-                pcmAudioBytes = capturedAudio,
-                matchStage = "LOCAL_100_MATCH",
-                matchedSummary = currentOrders.joinToString(",") { "${it.item}x${it.qty}" },
-                usedExternalAi = false
-            )
+            currentOrders.addAll(smart.matches.map { OrderItem(it.entry.standardName, it.quantity) })
+            activeConfirmMatch = if (smart.matches.size == 1) smart.matches.first() else null
+            updateCenterDebugCards(rawFullText, "$itemSummary | $modeLabel")
+            voiceLogger.logOrderCapture(tableNo, "ACTIVE", rawFullText, capturedAudio, smart.matchMode, itemSummary, false)
             askForOrderConfirmation()
             return
         }
 
-        val ruleMatch = VoiceScriptEngine.matchRule(cleaned, localVoiceRules)
-        if (ruleMatch != null && ruleMatch.rule.actionType == LocalVoiceRule.ACTION_DIRECT_REPLY) {
-            val reply = VoiceScriptEngine.renderSpeech(ruleMatch.rule.promptSpeech, ruleMatch.quantity, ruleMatch.rule.unit)
-            voiceLogger.logOrderCapture(tableNo, "ACTIVE", text, capturedAudio, "LOCAL_RULE_DIRECT_REPLY", reply, false)
-            saveRecordToDatabase("로컬규칙 안내: $text -> $reply", isSuccess = true)
-            sessionController.enterCompletingOrder()
-            updateStateUi(VoiceState.COMPLETING_ORDER)
-            binding.tvStatus.text = "로컬 안내: $reply"
-            speakFeedback(reply, UTTERANCE_COMPLETE)
-            return
-        }
+        // [2단계] 1단계 로컬 미매칭 -> 클라우드 경량 AI Fallback (Gemini Flash) + 학습 실패 로그 기록
+        handleCloudAiFallback(rawFullText, capturedAudio, tableNo, smart.nearestCandidate?.standardName)
+    }
 
-        val fallbackStoreMatches = storeMenuDictionary.matchOrders(cleaned)
-        if (fallbackStoreMatches.isNotEmpty()) {
-            currentOrders.clear()
-            currentOrders.addAll(fallbackStoreMatches.map { OrderItem(it.standardName, it.quantity) })
-            voiceLogger.logOrderCapture(
+    private fun handleCloudAiFallback(
+        rawText: String,
+        capturedAudio: ByteArray,
+        tableNo: String,
+        nearestHint: String?
+    ) {
+        if (isForceStopped.get()) return
+        val logRes = voiceLogger.logOrderCapture(
+            tableNo = tableNo,
+            stateName = "CLOUD_AI_FALLBACK",
+            rawText = rawText,
+            pcmAudioBytes = capturedAudio,
+            matchStage = "AI_FALLBACK_CANDIDATE",
+            matchedSummary = nearestHint ?: "UNMATCHED",
+            usedExternalAi = cloudAiClient.isConfigured()
+        )
+
+        val statusMsg = if (cloudAiClient.isConfigured()) "🤖 경량 AI(Gemini) 해석 중..." else "📝 로컬 최유사 확인 및 학습 로그 기록 중..."
+        binding.tvStatus.text = statusMsg
+        updateCenterDebugCards(rawText, statusMsg, isAiOrError = true)
+
+        Thread {
+            val aiRes = cloudAiClient.interpret(rawText, tableNo, nearestLocalHint = nearestHint)
+            voiceLogger.logFallbackFailure(
                 tableNo = tableNo,
-                stateName = "ACTIVE",
-                rawText = text,
-                pcmAudioBytes = capturedAudio,
-                matchStage = "LOCAL_STORE_JSON",
-                matchedSummary = currentOrders.joinToString(",") { "${it.item}x${it.qty}" },
-                usedExternalAi = false
+                rawText = rawText,
+                audioFilePath = logRes.audioFilePath,
+                reason = aiRes.reason,
+                aiReply = aiRes.confirmSpeech,
+                usedExternalAi = aiRes.usedCloudAi
             )
-            askForOrderConfirmation()
-            return
-        }
 
-        handleAiFallbackCandidate(text, capturedAudio, tableNo)
+            handler.post {
+                if (isForceStopped.get() || sessionController.isStopped || isFinishing || isDestroyed) return@post
+                val modeStr = if (aiRes.usedCloudAi && aiRes.success) "AI(Gemini)" else "로컬 폴백(${aiRes.reason})"
+                val parsedText = if (aiRes.item.isNotBlank()) {
+                    "${aiRes.item} / ${aiRes.quantity}개 | $modeStr"
+                } else {
+                    "${aiRes.requestNote} | $modeStr"
+                }
+                updateCenterDebugCards(rawText, parsedText, isAiOrError = true)
+                saveRecordToDatabase("AI폴백(${aiRes.reason}): '$rawText' -> ${aiRes.confirmSpeech}", isSuccess = aiRes.success)
+
+                if (aiRes.success && aiRes.item.isNotBlank()) {
+                    sendOrderToPcMultiple(listOf(OrderItem(aiRes.item, aiRes.quantity)))
+                } else {
+                    sendUnhandledRequestToPc(rawText)
+                }
+
+                sessionController.enterCompletingOrder()
+                updateStateUi(VoiceState.COMPLETING_ORDER)
+                binding.tvStatus.text = aiRes.confirmSpeech
+                speakFeedback(aiRes.confirmSpeech, UTTERANCE_COMPLETE)
+            }
+        }.start()
     }
 
     private fun processClarificationSpeech(text: String, capturedAudio: ByteArray) {
         if (isForceStopped.get()) return
-        binding.tvResult.text = text
         lastRawSpeech = "${pendingClarifyEntry?.standardName ?: ""} -> $text"
         val tableNo = currentTableNo()
 
@@ -995,25 +1109,27 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val matches = phrase100Matcher.matchOrdersOrServices(text)
-            .filter { it.entry.actionType == LocalPhrase100Matcher.ACTION_ORDER }
-        if (matches.isNotEmpty()) {
+        val smart = phrase100Matcher.analyzeSmart(text)
+        val orders = smart.matches.filter { it.entry.actionType == LocalPhrase100Matcher.ACTION_ORDER }
+        if (orders.isNotEmpty()) {
             val explicitQty = VoiceScriptEngine.parseExplicitQuantity(text)
             currentOrders.clear()
             currentOrders.addAll(
-                matches.mapIndexed { idx, m ->
-                    val qty = if (matches.size == 1 && idx == 0 && explicitQty == null) pendingClarifyQty else m.quantity
+                orders.mapIndexed { idx, m ->
+                    val qty = if (orders.size == 1 && idx == 0 && explicitQty == null) pendingClarifyQty else m.quantity
                     OrderItem(m.entry.standardName, qty)
                 }
             )
-            activeConfirmMatch = if (matches.size == 1) matches.first().copy(quantity = currentOrders.first().qty) else null
+            activeConfirmMatch = if (orders.size == 1) orders.first().copy(quantity = currentOrders.first().qty) else null
             pendingClarifyEntry = null
-            voiceLogger.logOrderCapture(tableNo, "CLARIFY", text, capturedAudio, "LOCAL_100_CLARIFY_RESOLVED", currentOrders.joinToString(",") { "${it.item}x${it.qty}" }, false)
+            val summary = currentOrders.joinToString(", ") { "${it.item} ${it.qty}" }
+            updateCenterDebugCards(text, "$summary | 로컬(${smart.matchMode})")
+            voiceLogger.logOrderCapture(tableNo, "CLARIFY", text, capturedAudio, "LOCAL_CLARIFY_RESOLVED", summary, false)
             askForOrderConfirmation()
             return
         }
 
-        handleAiFallbackCandidate(lastRawSpeech, capturedAudio, tableNo)
+        handleCloudAiFallback(lastRawSpeech, capturedAudio, tableNo, smart.nearestCandidate?.standardName)
     }
 
     private fun askForOrderConfirmation() {
@@ -1045,12 +1161,14 @@ class MainActivity : AppCompatActivity() {
         if (isForceStopped.get()) return
         val tableNo = currentTableNo()
 
-        val correctionMatches = phrase100Matcher.matchOrdersOrServices(text)
-            .filter { it.entry.actionType == LocalPhrase100Matcher.ACTION_ORDER }
+        val smart = phrase100Matcher.analyzeSmart(text)
+        val correctionMatches = smart.matches.filter { it.entry.actionType == LocalPhrase100Matcher.ACTION_ORDER }
         if (correctionMatches.isNotEmpty() && !phrase100Matcher.isConfirmNo(text)) {
             currentOrders.clear()
             currentOrders.addAll(correctionMatches.map { OrderItem(it.entry.standardName, it.quantity) })
             activeConfirmMatch = if (correctionMatches.size == 1) correctionMatches.first() else null
+            val summary = currentOrders.joinToString(", ") { "${it.item} ${it.qty}" }
+            updateCenterDebugCards(text, "$summary (수정) | 로컬")
             askForOrderConfirmation()
             return
         }
@@ -1067,14 +1185,14 @@ class MainActivity : AppCompatActivity() {
                 "$summary 바로 준비해 드리겠습니다."
             }
 
-            binding.tvStatus.text = "주문 완료: $completeSpeech"
+            binding.tvStatus.text = "✅ 주문 완료: $completeSpeech"
             binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.green_success))
 
             lastSuccessfulOrders.clear()
             lastSuccessfulOrders.addAll(currentOrders.map { OrderItem(it.item, it.qty) })
 
             val summaryStr = currentOrders.joinToString(", ") { "${it.item} ${it.qty}" }
-            voiceLogger.logOrderCapture(tableNo, "CONFIRMED", "$lastRawSpeech [확인:$text]", capturedAudio, "LOCAL_100_CONFIRMED", summaryStr, false)
+            voiceLogger.logOrderCapture(tableNo, "CONFIRMED", "$lastRawSpeech [확인:$text]", capturedAudio, "LOCAL_CONFIRMED", summaryStr, false)
             saveRecordToDatabase("원문: $lastRawSpeech (주문: $summaryStr)", isSuccess = true)
             sendOrderToPcMultiple(currentOrders)
             speakFeedback(completeSpeech, UTTERANCE_COMPLETE)
@@ -1091,44 +1209,6 @@ class MainActivity : AppCompatActivity() {
         binding.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.red_fail))
         saveRecordToDatabase("주문 취소 (원문: $lastRawSpeech)", isSuccess = false)
         speakFeedback("주문을 취소했습니다.", UTTERANCE_CANCEL)
-    }
-
-    private fun handleAiFallbackCandidate(rawText: String, capturedAudio: ByteArray, tableNo: String) {
-        if (isForceStopped.get()) return
-        val logRes = voiceLogger.logOrderCapture(
-            tableNo = tableNo,
-            stateName = "AI_FALLBACK_CANDIDATE",
-            rawText = rawText,
-            pcmAudioBytes = capturedAudio,
-            matchStage = "AI_FALLBACK_CANDIDATE",
-            matchedSummary = "UNMATCHED_LOCAL_100",
-            usedExternalAi = true
-        )
-
-        val aiConfig = AiFallbackClient.loadConfig(sharedPreferences)
-        binding.tvStatus.text = if (aiConfig.isEnabled) "🤖 외부 AI 확인 중..." else "📝 미인식 발화 로컬 기록 및 직원 알림"
-
-        Thread {
-            val aiResult = AiFallbackClient.queryFallback(rawText, tableNo, aiConfig)
-            voiceLogger.logFallbackFailure(
-                tableNo = tableNo,
-                rawText = rawText,
-                audioFilePath = logRes.audioFilePath,
-                reason = aiResult.reason,
-                aiReply = aiResult.replyText,
-                usedExternalAi = aiResult.usedExternalAi
-            )
-
-            handler.post {
-                if (isForceStopped.get() || sessionController.isStopped || isFinishing || isDestroyed) return@post
-                saveRecordToDatabase("AI폴백 대상(${aiResult.reason}): '$rawText'", isSuccess = aiResult.success)
-                sendUnhandledRequestToPc(rawText)
-                sessionController.enterCompletingOrder()
-                updateStateUi(VoiceState.COMPLETING_ORDER)
-                binding.tvStatus.text = aiResult.replyText
-                speakFeedback(aiResult.replyText, UTTERANCE_COMPLETE)
-            }
-        }.start()
     }
 
     private fun speakFeedback(speechText: String, utteranceId: String) {

@@ -1,12 +1,14 @@
 package com.experiment.callingvoicetest
 
 /**
- * 보이스콜벨 v0.4-wake-fix 상태 머신 (순수 Kotlin, 단위 테스트 100% 커버).
+ * 보이스콜벨 v0.5-smart-hybrid 상태 머신 (순수 Kotlin, 단위 테스트 100% 커버).
  *
- * 핵심 개선 (v0.4):
- * - SLEEP 대기 중 onPartialResults(실시간 부분 인식)에서 호출어 및 유사 오인식 발음이
- *   포함되는 즉시 0.1초 내에 잠금 및 WAKING_UP("네, 말씀하세요") 전환.
- * - Android SpeechRecognizer 에러 코드별 안전 복구 백오프/재생성 정책 내장.
+ * 핵심 개선 (v0.5):
+ * - 원샷(One-Shot) 복합 발화 지원:
+ *   SLEEP 중 onPartialResults에 호출어가 스치더라도 뒷말이 이어질 수 있으므로 리스너를 즉시 끊지 않고
+ *   WakeDetectedKeepListening을 반환하여 발화 종료(onResults 또는 짧은 침묵)까지 문장 전체를 받는다.
+ *   이후 호출어 + 주문이 함께 있으면 "네, 말씀하세요"를 건너뛰고 즉시 DirectOrder(원샷 확인)로 직행하고,
+ *   호출어만 단독일 때만 WAKING_UP("네, 말씀하세요") -> onDone+300ms -> ACTIVE_LISTENING(5초 무음 대기)으로 진입한다.
  */
 class VoiceSessionController(
     private val wakeWords: List<String> = DEFAULT_WAKE_WORDS,
@@ -35,7 +37,7 @@ class VoiceSessionController(
     sealed class PartialWakeDecision {
         object IgnoredStoppedOrLocked : PartialWakeDecision()
         object KeepListening : PartialWakeDecision()
-        data class InstantWake(val matchedKeyword: String, val replySpeech: String) : PartialWakeDecision()
+        data class WakeDetectedKeepListening(val matchedKeyword: String, val partialText: String) : PartialWakeDecision()
     }
 
     sealed class BusyDecision {
@@ -116,8 +118,9 @@ class VoiceSessionController(
     }
 
     /**
-     * [v0.4 핵심] SLEEP 중 onPartialResults 실시간 부분 인식에서 호출어를 즉시 낚아챔.
-     * 문장 종료(onResults)를 기다리지 않고 호출 키워드 포함 즉시 잠금 + WAKING_UP 전환.
+     * [v0.5 원샷 보호] SLEEP 중 onPartialResults에서 호출어를 감지해도 리스너를 즉시 끊지 않는다!
+     * 손님이 "사장님 물티슈 주세요"라고 이어 말할 수 있도록 SLEEP을 유지한 채
+     * WakeDetectedKeepListening을 반환하여 발화 종료(onResults 또는 짧은 침묵 타이머)까지 끝까지 수집한다.
      */
     fun onSleepPartialSpeech(partialText: String, nowMs: Long): PartialWakeDecision {
         if (!canDetectWakeWord(nowMs)) {
@@ -127,17 +130,13 @@ class VoiceSessionController(
         if (text.isEmpty()) return PartialWakeDecision.KeepListening
 
         val matched = findMatchedWakeWord(text) ?: return PartialWakeDecision.KeepListening
-
-        isWakeWordLocked = true
-        busyRetryCount = 0
-        consecutiveHardErrors = 0
-        invalidateRecognitionSession()
-        state = VoiceState.WAKING_UP
-        return PartialWakeDecision.InstantWake(matchedKeyword = matched, replySpeech = wakeUpReply)
+        return PartialWakeDecision.WakeDetectedKeepListening(matchedKeyword = matched, partialText = text)
     }
 
     /**
-     * SLEEP 상태에서 최종 인식 결과(onResults)로 호출어 감지 시 처리 (부분 인식을 건너뛴 기기 보완).
+     * SLEEP 상태에서 전체 문장(onResults 또는 짧은 침묵 정산 결과)을 판별:
+     * - 호출어 + 뒷말(주문/요청)이 함께 있으면: "네, 말씀하세요" 건너뛰고 즉시 DirectOrder(PROCESSING) 직행!
+     * - 호출어만 단독이면: WAKING_UP("네, 말씀하세요") -> ACTIVE_LISTENING(5초 무음 대기) 진행!
      */
     fun onSleepSpeechResult(rawText: String, nowMs: Long): WakeDecision {
         if (!canDetectWakeWord(nowMs)) {
@@ -149,11 +148,7 @@ class VoiceSessionController(
 
         val matched = findMatchedWakeWord(text) ?: return WakeDecision.NotWakeWord
 
-        var remaining = text
-        for (kw in wakeWords.sortedByDescending { it.length }) {
-            remaining = remaining.replace("${kw}님", "").replace(kw, "")
-        }
-        remaining = remaining.trim()
+        val remaining = stripWakeWordsInternal(text)
 
         isWakeWordLocked = true
         busyRetryCount = 0
@@ -169,43 +164,47 @@ class VoiceSessionController(
         }
     }
 
-    /**
-     * SLEEP 중 Android SpeechRecognizer 에러 코드별 안전 복구 전략 계산.
-     * - ERROR_NO_MATCH(7) / ERROR_SPEECH_TIMEOUT(6): 인스턴스 재사용 + 180ms 초고속 재개
-     * - ERROR_RECOGNIZER_BUSY(8): 재생성 + 700ms~2000ms 점진 백오프 (스로틀링 탈출)
-     * - ERROR_CLIENT(5) / ERROR_AUDIO(3): 재생성 + 900ms~2500ms 점진 백오프
-     * - ERROR_NETWORK(1/2) / ERROR_SERVER(4): 재생성 + 1500ms 백오프
-     */
+    private fun stripWakeWordsInternal(text: String): String {
+        var remaining = text
+        for (kw in wakeWords.sortedByDescending { it.length }) {
+            remaining = remaining.replace("${kw}님", " ").replace(kw, " ")
+        }
+        return remaining
+            .replace(Regex("[,!?.~]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
     fun computeSleepErrorRecovery(errorCode: Int): SleepErrorRecovery {
         return when (errorCode) {
-            6 -> { // ERROR_SPEECH_TIMEOUT
+            6 -> {
                 consecutiveHardErrors = 0
                 SleepErrorRecovery(needRecreateRecognizer = false, delayMs = 180L, label = "무음종료")
             }
-            7 -> { // ERROR_NO_MATCH
+            7 -> {
                 consecutiveHardErrors = 0
                 SleepErrorRecovery(needRecreateRecognizer = false, delayMs = 180L, label = "일치없음")
             }
-            8 -> { // ERROR_RECOGNIZER_BUSY
+            8 -> {
                 consecutiveHardErrors += 1
                 val backoff = (700L + (consecutiveHardErrors - 1) * 350L).coerceAtMost(2000L)
                 SleepErrorRecovery(needRecreateRecognizer = true, delayMs = backoff, label = "서비스바쁨")
             }
-            5 -> { // ERROR_CLIENT
+            5 -> {
                 consecutiveHardErrors += 1
                 val backoff = (900L + (consecutiveHardErrors - 1) * 350L).coerceAtMost(2500L)
                 SleepErrorRecovery(needRecreateRecognizer = true, delayMs = backoff, label = "클라이언트오류")
             }
-            3 -> { // ERROR_AUDIO
+            3 -> {
                 consecutiveHardErrors += 1
                 val backoff = (900L + (consecutiveHardErrors - 1) * 350L).coerceAtMost(2500L)
                 SleepErrorRecovery(needRecreateRecognizer = true, delayMs = backoff, label = "오디오오류")
             }
-            1, 2, 4 -> { // NETWORK_TIMEOUT, NETWORK, SERVER
+            1, 2, 4 -> {
                 consecutiveHardErrors += 1
                 SleepErrorRecovery(needRecreateRecognizer = true, delayMs = 1500L, label = "네트워크/서버오류")
             }
-            9 -> { // ERROR_INSUFFICIENT_PERMISSIONS
+            9 -> {
                 SleepErrorRecovery(needRecreateRecognizer = true, delayMs = 3000L, label = "마이크권한부족")
             }
             else -> {

@@ -16,7 +16,7 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="16dp"
-        android:paddingVertical="12dp"
+        android:paddingVertical="10dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
@@ -66,7 +66,7 @@
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:paddingHorizontal="22dp"
-            android:paddingVertical="12dp"
+            android:paddingVertical="11dp"
             android:text="🛑 강제 정지 (OFF)"
             android:textColor="@color/white"
             android:textSize="19sp"
@@ -80,11 +80,11 @@
             android:backgroundTint="#1E88E5"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="14dp"
             android:paddingVertical="10dp"
             android:text="로컬 사전 (100+)"
             android:textColor="@color/white"
-            android:textSize="16sp"
+            android:textSize="15sp"
             android:textStyle="bold" />
 
         <Button
@@ -94,21 +94,21 @@
             android:backgroundTint="@color/dark_gray"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="14dp"
             android:paddingVertical="10dp"
             android:text="기록 보기"
             android:textColor="@color/white"
-            android:textSize="16sp" />
+            android:textSize="15sp" />
     </LinearLayout>
 
-    <!-- 중앙 상단: 원형 호출/상태 버튼 + 최종 인식 결과 -->
+    <!-- 중앙 메인 영역: 원형 호출 버튼 + [방금 들은 원문] + [해석 결과] 대형 카드 -->
     <LinearLayout
         android:id="@+id/centerHeroArea"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="horizontal"
-        android:paddingHorizontal="24dp"
+        android:paddingHorizontal="20dp"
         app:layout_constraintBottom_toTopOf="@+id/hudDebugPanel"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -116,46 +116,64 @@
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnCallVoice"
-            android:layout_width="210dp"
-            android:layout_height="210dp"
+            android:layout_width="195dp"
+            android:layout_height="195dp"
             android:background="@drawable/circle_red_button"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:lineSpacingExtra="6dp"
-            android:padding="18dp"
-            android:text="절전 대기 중\n(SLEEP)\n🎤 '사장님'"
+            android:lineSpacingExtra="5dp"
+            android:padding="16dp"
+            android:text="절전 대기\n(SLEEP)\n🎤 '사장님'"
             android:textColor="@color/white"
-            android:textSize="22sp"
+            android:textSize="20sp"
             android:textStyle="bold" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="28dp"
+            android:layout_marginStart="22dp"
             android:layout_weight="1"
-            android:gravity="start|center_vertical"
             android:orientation="vertical">
 
             <TextView
                 android:id="@+id/tvStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="절전 대기 중: '사장님', '여기요', '저기요'로 호출해 주세요."
+                android:text="절전 대기 중: '사장님 물티슈 주세요'처럼 한 번에 말씀하셔도 됩니다."
                 android:textColor="@color/light_gray"
-                android:textSize="21sp"
+                android:textSize="18sp"
                 android:textStyle="bold" />
 
+            <!-- 방금 들은 원문 대형 표시 -->
             <TextView
                 android:id="@+id/tvResult"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text=""
+                android:layout_marginTop="8dp"
+                android:background="#1A222D"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="10dp"
+                android:text="방금 들은 원문: (대기 중)"
                 android:textColor="@color/yellow_text"
-                android:textSize="38sp"
+                android:textSize="26sp"
                 android:textStyle="bold"
-                tools:text="꼬들살 2인분" />
+                tools:text="방금 들은 원문: &quot;사장님 물티슈 주세요&quot;" />
+
+            <!-- 해석 결과 대형 표시 (품목 / 수량 / 처리방식) -->
+            <TextView
+                android:id="@+id/tvParsedSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="#102818"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="10dp"
+                android:text="해석 결과: 대기 중 (로컬 100사전 + 퍼지 + AI Fallback)"
+                android:textColor="#69F0AE"
+                android:textSize="23sp"
+                android:textStyle="bold"
+                tools:text="해석 결과: 물티슈 / 1개 / 로컬(정확·원샷)" />
         </LinearLayout>
     </LinearLayout>
 
@@ -165,15 +183,14 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="20dp"
-        android:layout_marginBottom="36dp"
+        android:layout_marginBottom="34dp"
         android:background="#11161D"
         android:orientation="vertical"
-        android:padding="14dp"
+        android:padding="12dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
-        <!-- 실시간 마이크 상태 대형 배지 -->
         <TextView
             android:id="@+id/tvMicHudState"
             android:layout_width="match_parent"
@@ -181,35 +198,34 @@
             android:background="#4A3500"
             android:gravity="center"
             android:paddingHorizontal="14dp"
-            android:paddingVertical="10dp"
+            android:paddingVertical="9dp"
             android:text="🟡 마이크 재부팅중 (준비중)"
             android:textColor="#FFD54F"
-            android:textSize="22sp"
+            android:textSize="21sp"
             android:textStyle="bold" />
 
-        <!-- 실시간 들린 모든 텍스트 조각 최근 5줄 로그 -->
         <TextView
             android:id="@+id/tvLiveHearingTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="📡 실시간 마이크 수신 로그 (최근 5줄 · 부분인식/잡음/에러 포함)"
+            android:layout_marginTop="6dp"
+            android:text="📡 실시간 마이크 수신 로그 (최근 5줄 · 원샷/부분인식/퍼지/에러 포함)"
             android:textColor="#90CAF9"
-            android:textSize="14sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvLiveHearingLog"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="3dp"
             android:fontFamily="monospace"
-            android:lineSpacingExtra="3dp"
+            android:lineSpacingExtra="2dp"
             android:maxLines="5"
             android:minLines="5"
             android:text="[대기] 마이크 초기화 중..."
             android:textColor="#E0E0E0"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
     </LinearLayout>
 
     <!-- 우측 하단 현재 빌드 버전 표시 -->
@@ -219,7 +235,7 @@
         android:layout_height="wrap_content"
         android:paddingHorizontal="14dp"
         android:paddingVertical="8dp"
-        android:text="v0.4-wake-fix"
+        android:text="v0.5-smart-hybrid"
         android:textColor="#9E9E9E"
         android:textSize="14sp"
         android:textStyle="bold"
