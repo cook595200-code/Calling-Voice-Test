@@ -11,8 +11,8 @@ android {
         applicationId "com.experiment.callingvoicetest"
         minSdk 26
         targetSdk 34
-        versionCode 3
-        versionName "0.3-reset-100"
+        versionCode 4
+        versionName "0.4-wake-fix"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

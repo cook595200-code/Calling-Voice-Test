@@ -15,12 +15,12 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="18dp"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <!-- 테이블 번호 표시 및 수정 영역 -->
         <LinearLayout
             android:id="@+id/btnConfigTable"
             android:layout_width="wrap_content"
@@ -29,16 +29,16 @@
             android:clickable="true"
             android:focusable="true"
             android:orientation="horizontal"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="10dp">
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="8dp">
 
             <TextView
                 android:id="@+id/tvTableLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="테이블 번호 : "
+                android:text="테이블 : "
                 android:textColor="@color/light_gray"
-                android:textSize="19sp"
+                android:textSize="18sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -47,7 +47,7 @@
                 android:layout_height="wrap_content"
                 android:text="3번"
                 android:textColor="@color/yellow_text"
-                android:textSize="22sp"
+                android:textSize="21sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -61,34 +61,32 @@
             android:id="@+id/btnForceStop"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="12dp"
+            android:layout_marginEnd="10dp"
             android:backgroundTint="#D32F2F"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="24dp"
-            android:paddingVertical="14dp"
+            android:paddingHorizontal="22dp"
+            android:paddingVertical="12dp"
             android:text="🛑 강제 정지 (OFF)"
             android:textColor="@color/white"
-            android:textSize="20sp"
+            android:textSize="19sp"
             android:textStyle="bold" />
 
-        <!-- 로컬 음성 응대 사전 버튼 -->
         <Button
             android:id="@+id/btnVoiceScripts"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="10dp"
+            android:layout_marginEnd="8dp"
             android:backgroundTint="#1E88E5"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="18dp"
-            android:paddingVertical="12dp"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="10dp"
             android:text="로컬 사전 (100+)"
             android:textColor="@color/white"
-            android:textSize="17sp"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
-        <!-- 기록 확인 버튼 -->
         <Button
             android:id="@+id/btnViewHistory"
             android:layout_width="wrap_content"
@@ -96,80 +94,132 @@
             android:backgroundTint="@color/dark_gray"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="18dp"
-            android:paddingVertical="12dp"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="10dp"
             android:text="기록 보기"
             android:textColor="@color/white"
-            android:textSize="17sp" />
+            android:textSize="16sp" />
     </LinearLayout>
 
-    <!-- 중앙 원형 호출/상태 표시 버튼 -->
-    <androidx.appcompat.widget.AppCompatButton
-        android:id="@+id/btnCallVoice"
-        android:layout_width="350dp"
-        android:layout_height="350dp"
-        android:background="@drawable/circle_red_button"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center"
-        android:lineSpacingExtra="10dp"
-        android:padding="28dp"
-        android:text="절전 대기 중 (SLEEP)\n\n🎤 '사장님'을 불러주세요"
-        android:textColor="@color/white"
-        android:textSize="28sp"
-        android:textStyle="bold"
-        app:layout_constraintBottom_toTopOf="@+id/guidelineBottom"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/topBar" />
-
-    <!-- 하단 가이드라인 -->
-    <androidx.constraintlayout.widget.Guideline
-        android:id="@+id/guidelineBottom"
-        android:layout_width="wrap_content"
+    <!-- 중앙 상단: 원형 호출/상태 버튼 + 최종 인식 결과 -->
+    <LinearLayout
+        android:id="@+id/centerHeroArea"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:gravity="center"
         android:orientation="horizontal"
-        app:layout_constraintGuide_percent="0.74" />
-
-    <!-- 안내 메시지 또는 현재 상태 -->
-    <TextView
-        android:id="@+id/tvStatus"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:gravity="center"
-        android:paddingHorizontal="20dp"
-        android:text="절전 대기 중: '사장님', '여기요', '저기요'로 호출해 주세요."
-        android:textColor="@color/light_gray"
-        android:textSize="22sp"
-        android:textStyle="bold"
+        android:paddingHorizontal="24dp"
+        app:layout_constraintBottom_toTopOf="@+id/hudDebugPanel"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/btnCallVoice" />
+        app:layout_constraintTop_toBottomOf="@+id/topBar">
 
-    <!-- 최종 인식 결과 텍스트 -->
-    <TextView
-        android:id="@+id/tvResult"
-        android:layout_width="wrap_content"
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnCallVoice"
+            android:layout_width="210dp"
+            android:layout_height="210dp"
+            android:background="@drawable/circle_red_button"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:lineSpacingExtra="6dp"
+            android:padding="18dp"
+            android:text="절전 대기 중\n(SLEEP)\n🎤 '사장님'"
+            android:textColor="@color/white"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="28dp"
+            android:layout_weight="1"
+            android:gravity="start|center_vertical"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="절전 대기 중: '사장님', '여기요', '저기요'로 호출해 주세요."
+                android:textColor="@color/light_gray"
+                android:textSize="21sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvResult"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text=""
+                android:textColor="@color/yellow_text"
+                android:textSize="38sp"
+                android:textStyle="bold"
+                tools:text="꼬들살 2인분" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 화면 중앙 하단: 실시간 마이크 상태 배지 + 최근 5줄 음성 인식 디버그 창 (HUD) -->
+    <LinearLayout
+        android:id="@+id/hudDebugPanel"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:gravity="center"
-        android:text=""
-        android:textColor="@color/yellow_text"
-        android:textSize="44sp"
-        android:textStyle="bold"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="36dp"
+        android:background="#11161D"
+        android:orientation="vertical"
+        android:padding="14dp"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/tvStatus"
-        tools:text="꼬들살 2인분" />
+        app:layout_constraintStart_toStartOf="parent">
 
-    <!-- 우측 하단 현재 빌드 버전 표시 (구버전 구분용) -->
+        <!-- 실시간 마이크 상태 대형 배지 -->
+        <TextView
+            android:id="@+id/tvMicHudState"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#4A3500"
+            android:gravity="center"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="10dp"
+            android:text="🟡 마이크 재부팅중 (준비중)"
+            android:textColor="#FFD54F"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <!-- 실시간 들린 모든 텍스트 조각 최근 5줄 로그 -->
+        <TextView
+            android:id="@+id/tvLiveHearingTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="📡 실시간 마이크 수신 로그 (최근 5줄 · 부분인식/잡음/에러 포함)"
+            android:textColor="#90CAF9"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvLiveHearingLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="monospace"
+            android:lineSpacingExtra="3dp"
+            android:maxLines="5"
+            android:minLines="5"
+            android:text="[대기] 마이크 초기화 중..."
+            android:textColor="#E0E0E0"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <!-- 우측 하단 현재 빌드 버전 표시 -->
     <TextView
         android:id="@+id/tvBuildVersion"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:padding="12dp"
-        android:text="v0.3-reset-100"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="8dp"
+        android:text="v0.4-wake-fix"
         android:textColor="#9E9E9E"
         android:textSize="14sp"
         android:textStyle="bold"

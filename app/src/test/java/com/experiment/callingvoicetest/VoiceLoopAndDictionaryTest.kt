@@ -71,6 +71,48 @@ class VoiceLoopAndDictionaryTest {
     }
 
     @Test
+    fun partialResultsInstantlyCatchExpandedWakeWords_andErrorBackoffProtectsThrottling() {
+        val wakeSamples = listOf("사장", "사장님", "가장님", "차장님", "소장님", "선생님", "여기", "저기", "이모")
+        for (sample in wakeSamples) {
+            val ctrl = VoiceSessionController()
+            val res = ctrl.onSleepPartialSpeech("저기요 $sample" , nowMs = 1_000L)
+            assertTrue("Expected InstantWake for '$sample'", res is VoiceSessionController.PartialWakeDecision.InstantWake)
+            assertEquals(VoiceSessionController.VoiceState.WAKING_UP, ctrl.state)
+            assertTrue(ctrl.isWakeWordLocked)
+
+            // 잠금 후 중복 부분인식은 즉시 차단
+            assertEquals(
+                VoiceSessionController.PartialWakeDecision.IgnoredStoppedOrLocked,
+                ctrl.onSleepPartialSpeech(sample, nowMs = 1_050L)
+            )
+        }
+
+        // 호출어 없는 일반 잡음은 KeepListening 유지
+        val ctrl2 = VoiceSessionController()
+        assertEquals(
+            VoiceSessionController.PartialWakeDecision.KeepListening,
+            ctrl2.onSleepPartialSpeech("오늘 고기 진짜 맛있다", nowMs = 2_000L)
+        )
+        assertEquals(VoiceSessionController.VoiceState.SLEEP, ctrl2.state)
+
+        // 에러 코드별 안전 백오프 검증
+        val noMatch = ctrl2.computeSleepErrorRecovery(7)
+        assertFalse(noMatch.needRecreateRecognizer)
+        assertEquals(180L, noMatch.delayMs)
+
+        val busy1 = ctrl2.computeSleepErrorRecovery(8)
+        assertTrue(busy1.needRecreateRecognizer)
+        assertEquals(700L, busy1.delayMs)
+
+        val busy2 = ctrl2.computeSleepErrorRecovery(8)
+        assertTrue(busy2.delayMs > busy1.delayMs)
+
+        val clientErr = ctrl2.computeSleepErrorRecovery(5)
+        assertTrue(clientErr.needRecreateRecognizer)
+        assertTrue(clientErr.delayMs >= 900L)
+    }
+
+    @Test
     fun localPhrases100Json_hasExact100EntriesAndCategoryDistribution() {
         val file = File("src/main/assets/local_phrases_100.json")
         assertTrue("local_phrases_100.json must exist", file.exists())

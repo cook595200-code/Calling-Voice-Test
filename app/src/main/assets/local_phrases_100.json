@@ -1,6 +1,6 @@
 {
   "storeName": "고기처럼 0819",
-  "version": "v0.3-reset-100",
+  "version": "v0.4-wake-fix",
   "wakeUpReply": "네, 말씀하세요",
   "totalPhrases": 100,
   "categories": {
@@ -14,9 +14,9 @@
     "안내·계산·응답": 8
   },
   "phrases": [
-    { "id": 1, "category": "호출", "standardName": "사장님", "actionType": "WAKE", "unit": "", "isServiceOnly": true, "synonyms": ["사장님", "사장", "사잔님", "사잔", "사정님", "사정", "싸장님"], "replySpeech": "네, 말씀하세요", "completeSpeech": "" },
-    { "id": 2, "category": "호출", "standardName": "여기요", "actionType": "WAKE", "unit": "", "isServiceOnly": true, "synonyms": ["여기요", "여깁니다", "여기여", "여기좀", "여기 좀"], "replySpeech": "네, 말씀하세요", "completeSpeech": "" },
-    { "id": 3, "category": "호출", "standardName": "저기요", "actionType": "WAKE", "unit": "", "isServiceOnly": true, "synonyms": ["저기요", "저기여", "저기좀", "저기 좀"], "replySpeech": "네, 말씀하세요", "completeSpeech": "" },
+    { "id": 1, "category": "호출", "standardName": "사장님", "actionType": "WAKE", "unit": "", "isServiceOnly": true, "synonyms": ["사장님", "사장", "가장님", "차장님", "소장님", "선생님", "사잔님", "사잔", "사정님", "사정", "싸장님", "사랑님", "화장님"], "replySpeech": "네, 말씀하세요", "completeSpeech": "" },
+    { "id": 2, "category": "호출", "standardName": "여기요", "actionType": "WAKE", "unit": "", "isServiceOnly": true, "synonyms": ["여기요", "여기", "여깁니다", "여기여", "여기좀", "여기 좀"], "replySpeech": "네, 말씀하세요", "completeSpeech": "" },
+    { "id": 3, "category": "호출", "standardName": "저기요", "actionType": "WAKE", "unit": "", "isServiceOnly": true, "synonyms": ["저기요", "저기", "저기여", "저기좀", "저기 좀"], "replySpeech": "네, 말씀하세요", "completeSpeech": "" },
     { "id": 4, "category": "호출", "standardName": "이모님", "actionType": "WAKE", "unit": "", "isServiceOnly": true, "synonyms": ["이모님", "이모", "이모요"], "replySpeech": "네, 말씀하세요", "completeSpeech": "" },
     { "id": 5, "category": "호출", "standardName": "직원분", "actionType": "ORDER", "unit": "", "isServiceOnly": true, "synonyms": ["직원분", "직원 호출", "직원호출", "직원 불러줘", "직원 좀"], "replySpeech": "직원 호출 맞습니까?", "completeSpeech": "직원이 바로 가겠습니다." },
     { "id": 6, "category": "호출", "standardName": "주문할게요", "actionType": "WAKE", "unit": "", "isServiceOnly": true, "synonyms": ["주문할게요", "주문 좀 할게요", "주문요", "주문할께요"], "replySpeech": "네, 말씀하세요", "completeSpeech": "" },
